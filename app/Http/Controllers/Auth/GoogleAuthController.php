@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Controllers\Auth;
-
+use App\Services\BranchAccessService;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -57,10 +57,22 @@ class GoogleAuthController extends Controller
 
             $user->update(['avatar_path' => $googleUser->getAvatar()]);
 
+
+             // Sync IPRMSA branch assignment from approved branch_email_addresses
+            app(BranchAccessService::class)->syncBranchFromEmail($user);
+
             Auth::login($user, true);
             request()->session()->regenerate();
 
-            return redirect()->intended('/dashboard');
+            if ($user->hasRole('system_admin')) {
+                return redirect()->intended(route('admin.dashboard'));
+            }
+
+            if ($user->hasRole(['iprmsa_ketua_staff', 'iprmsa_branch_staff'])) {
+                return redirect()->intended(route('branch.dashboard'));
+            }
+
+            return redirect()->intended(route('dashboard'));
         } catch (Throwable $e) {
             Log::error('Google OAuth callback failed', ['error' => $e->getMessage()]);
 
