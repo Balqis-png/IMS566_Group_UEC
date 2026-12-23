@@ -1,0 +1,212 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --uec-primary: #18181B;
+    --uec-accent: #C4F044;
+    --uec-secondary: #E9F5CF;
+    --uec-bg: #F4F4F5;
+    --uec-card: #FFFFFF;
+    --uec-text: #27272A;
+    --uec-muted: #71717A;
+    --uec-border: #E4E4E7;
+    --uec-overlay: rgba(24, 24, 27, 0.55);
+}
+
+[data-theme="dark"] {
+    --uec-primary: #F4F4F5;
+    --uec-accent: #C4F044;
+    --uec-secondary: #2A3319;
+    --uec-bg: #09090B;
+    --uec-card: #18181B;
+    --uec-text: #F4F4F5;
+    --uec-muted: #A1A1AA;
+    --uec-border: #27272A;
+    --uec-overlay: rgba(0, 0, 0, 0.72);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background-color: var(--uec-bg);
+    color: var(--uec-text);
+    transition: background-color 0.25s ease, color 0.25s ease;
+    overflow-x: hidden;
+}
+
+/* Navbar */
+.uec-navbar {
+    background-color: var(--uec-card);
+    border-bottom: 1px solid var(--uec-border);
+    backdrop-filter: blur(10px);
+    z-index: 1030;
+}
+
+.uec-logo-badge {
+    background-color: var(--uec-accent);
+    color: #18181B;
+    font-weight: 800;
+    padding: 0.35rem 0.7rem;
+    border-radius: 0.65rem;
+    letter-spacing: -0.02em;
+}
+
+.uec-icon-btn {
+    background-color: var(--uec-bg);
+    color: var(--uec-text);
+    border: 1px solid var(--uec-border);
+    border-radius: 0.75rem;
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, background-color 0.2s ease;
+}
+
+.uec-icon-btn:hover {
+    transform: translateY(-1px);
+    border-color: var(--uec-accent);
+}
+
+/* Slide-out Hamburger Drawer */
+.uec-drawer-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: var(--uec-overlay);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+    z-index: 1040;
+}
+
+.uec-drawer-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.uec-drawer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: min(340px, 88vw);
+    height: 100vh;
+    background-color: var(--uec-card);
+    border-right: 1px solid var(--uec-border);
+    transform: translateX(-100%);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 1050;
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem;
+}
+
+.uec-drawer.active {
+    transform: translateX(0);
+}
+
+.uec-drawer.active {
+    transform: translateX(0);
+}
+
+.uec-nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 1rem;
+    border-radius: 0.85rem;
+    color: var(--uec-text);
+    text-decoration: none;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    margin-bottom: 0.35rem;
+}
+
+.uec-nav-link:hover {
+    background-color: var(--uec-secondary);
+    color: #18181B;
+}
+
+[data-theme="dark"] .uec-nav-link:hover {
+    color: #C4F044;
+}
+
+.uec-nav-link.active {
+    background-color: var(--uec-accent);
+    color: #18181B;
+}
+
+/* Cards & Buttons */
+.uec-card {
+    background-color: var(--uec-card);
+    border: 1px solid var(--uec-border);
+    border-radius: 1.25rem;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.uec-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08);
+}
+
+.btn-uec-accent {
+    background-color: var(--uec-accent);
+    color: #18181B;
+    font-weight: 700;
+    border: none;
+    border-radius: 999px;
+    padding: 0.65rem 1.4rem;
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.btn-uec-accent:hover {
+    filter: brightness(0.95);
+    transform: translateY(-1px);
+    color: #18181B;
+}
+
+.uec-hero {
+    background-color: #18181B;
+    color: #FFFFFF;
+    border-radius: 1.75rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.uec-hero-glow {
+    position: absolute;
+    width: 320px;
+    height: 320px;
+    background: radial-gradient(circle, rgba(196, 240, 68, 0.28) 0%, transparent 70%);
+    top: -80px;
+    right: -60px;
+    pointer-events: none;
+}
+
+.uec-footer {
+    background-color: var(--uec-card);
+    border-top: 1px solid var(--uec-border);
+}
+
+.uec-brand-logo {
+    height: 36px;
+    width: auto;
+    border-radius: 6px;
+    object-fit: contain;
+}
+
+.uec-brand-logo {
+    height: 36px;
+    width: auto;
+    border-radius: 6px;
+    object-fit: contain;
+    transition: all 0.25s ease;
+}
+
+/* Bila Dark Mode: letak background putih + padding sikit supaya logo & tulisan terus jelas */
+[data-theme="dark"] .uec-brand-logo {
+    background-color: #FFFFFF;
+    padding: 3px 6px;
+}
