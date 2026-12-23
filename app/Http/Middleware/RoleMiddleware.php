@@ -16,8 +16,8 @@ class RoleMiddleware
             return redirect('/login');
         }
 
-        if (! in_array($user->user_type, $roles, true)) {
-            abort(403, 'Anda tidak mempunyai kebenaran untuk halaman ini.');
+        if (! empty($roles) && ! in_array($user->user_type, $roles, true)) {
+            abort(403, 'You do not have permission to access this page.');
         }
 
         return $next($request);
