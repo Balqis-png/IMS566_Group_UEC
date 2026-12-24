@@ -1,12 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IPRMSA Branch Dashboard - {{ config('app.name', 'UEC') }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+@extends('layouts.public')
+
+@section('title', 'IPRMSA Branch Dashboard – UEC')
+
+@section('content')
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
@@ -19,15 +15,6 @@
                     <span class="badge bg-primary ms-1">Ketua Staff</span>
                 @endif
             </small>
-        </div>
-        <div class="d-flex gap-2">
-            <a href="{{ url('/') }}" class="btn btn-outline-secondary btn-sm">Home</a>
-            @if (Route::has('logout'))
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
-                </form>
-            @endif
         </div>
     </div>
 
@@ -185,7 +172,8 @@
     </div>
 </div>
        
-       <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     const ctx = document.getElementById('regAttendanceChart');
     if (ctx) {
@@ -220,5 +208,5 @@
         });
     }
 </script>
-</body>
-</html>
+@endpush
+@endsection

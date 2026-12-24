@@ -1,57 +1,193 @@
 document.addEventListener('DOMContentLoaded', () => {
     const html = document.documentElement;
-    const themeToggleBtns = document.querySelectorAll('[data-theme-toggle]');
+    const themeToggleButtons = document.querySelectorAll('[data-theme-toggle]');
     const drawer = document.getElementById('uecDrawer');
     const overlay = document.getElementById('uecDrawerOverlay');
-    const openBtn = document.getElementById('uecMenuOpen');
-    const closeBtn = document.getElementById('uecMenuClose');
+    const openButton = document.getElementById('uecMenuOpen');
+    const closeButton = document.getElementById('uecMenuClose');
+    const accountToggle = document.getElementById('uecAccountToggle');
+    const accountMenu = document.getElementById('uecAccountMenu');
+    const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    let drawerReturnFocus = null;
+    let previousBodyOverflow = '';
 
-    // --- Light / Dark Mode ---
-    const savedTheme = localStorage.getItem('uec-theme') || 'light';
+    const readSavedTheme = () => {
+        try {
+            return window.localStorage.getItem('uec-theme');
+        } catch (_error) {
+            return null;
+        }
+    };
+
+    const saveTheme = (theme) => {
+        try {
+            window.localStorage.setItem('uec-theme', theme);
+        } catch (_error) {
+            // Theme switching remains available when browser storage is disabled.
+        }
+    };
+
+    function updateThemeControls(theme) {
+        const isDark = theme === 'dark';
+
+        themeToggleButtons.forEach((button) => {
+            button.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+            button.setAttribute('aria-pressed', String(isDark));
+            button.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+            const icon = button.querySelector('[aria-hidden="true"]');
+
+            if (icon) {
+                icon.textContent = isDark ? '☀️' : '🌙';
+            }
+        });
+    }
+
+    const savedTheme = readSavedTheme() === 'dark' ? 'dark' : 'light';
     html.setAttribute('data-theme', savedTheme);
-    updateThemeIcons(savedTheme);
+    updateThemeControls(savedTheme);
 
-    themeToggleBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const current = html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-            const next = current === 'dark' ? 'light' : 'dark';
-            html.setAttribute('data-theme', next);
-            localStorage.setItem('uec-theme', next);
-            updateThemeIcons(next);
+    themeToggleButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const nextTheme = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', nextTheme);
+            saveTheme(nextTheme);
+            updateThemeControls(nextTheme);
         });
     });
 
-    function updateThemeIcons(theme) {
-        themeToggleBtns.forEach(btn => {
-            btn.innerHTML = theme === 'dark' ? '☀️' : '🌙';
-            btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode');
-        });
-    }
-
-    // --- Hamburger Slide-Out Drawer ---
     function openDrawer() {
-        if (!drawer || !overlay) return;
+        if (!drawer || !overlay || drawer.classList.contains('active')) {
+            return;
+        }
+
+        closeAccountMenu(false);
+        drawerReturnFocus = document.activeElement;
+        previousBodyOverflow = document.body.style.overflow;
+        drawer.inert = false;
+        drawer.setAttribute('aria-hidden', 'false');
         drawer.classList.add('active');
         overlay.classList.add('active');
         document.body.style.overflow = 'hidden';
-        openBtn?.setAttribute('aria-expanded', 'true');
+        openButton?.setAttribute('aria-expanded', 'true');
+        closeButton?.focus();
     }
 
-    function closeDrawer() {
-        if (!drawer || !overlay) return;
+    function closeDrawer(restoreFocus = true) {
+        if (!drawer || !overlay || !drawer.classList.contains('active')) {
+            return;
+        }
+
         drawer.classList.remove('active');
         overlay.classList.remove('active');
-        document.body.style.overflow = '';
-        openBtn?.setAttribute('aria-expanded', 'false');
+        drawer.setAttribute('aria-hidden', 'true');
+        drawer.inert = true;
+        document.body.style.overflow = previousBodyOverflow;
+        openButton?.setAttribute('aria-expanded', 'false');
+
+        if (restoreFocus && drawerReturnFocus instanceof HTMLElement) {
+            drawerReturnFocus.focus();
+        }
+
+        drawerReturnFocus = null;
     }
 
-    openBtn?.addEventListener('click', openDrawer);
-    closeBtn?.addEventListener('click', closeDrawer);
-    overlay?.addEventListener('click', closeDrawer);
+    openButton?.addEventListener('click', openDrawer);
+    closeButton?.addEventListener('click', () => closeDrawer());
+    overlay?.addEventListener('click', () => closeDrawer());
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && drawer?.classList.contains('active')) {
+    drawer?.querySelectorAll('a[href]').forEach((link) => {
+        link.addEventListener('click', () => closeDrawer());
+    });
+
+    function closeAccountMenu(restoreFocus = false) {
+        if (!accountToggle || !accountMenu || accountMenu.hidden) {
+            return;
+        }
+
+        accountMenu.hidden = true;
+        accountToggle.setAttribute('aria-expanded', 'false');
+
+        if (restoreFocus) {
+            accountToggle.focus();
+        }
+    }
+
+    function openAccountMenu() {
+        if (!accountToggle || !accountMenu) {
+            return;
+        }
+
+        accountMenu.hidden = false;
+        accountToggle.setAttribute('aria-expanded', 'true');
+        accountMenu.querySelector('a[href], button:not([disabled])')?.focus();
+    }
+
+    accountToggle?.addEventListener('click', () => {
+        if (accountMenu?.hidden) {
+            openAccountMenu();
+        } else {
+            closeAccountMenu(true);
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!accountMenu?.hidden && !accountMenu?.contains(event.target) && !accountToggle?.contains(event.target)) {
+            closeAccountMenu(false);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && accountMenu && !accountMenu.hidden) {
+            event.preventDefault();
+            closeAccountMenu(true);
+        }
+    });
+
+    document.querySelectorAll('[data-avatar-image]').forEach((image) => {
+        const showFallback = () => {
+            image.hidden = true;
+            image.nextElementSibling?.removeAttribute('hidden');
+        };
+
+        image.addEventListener('error', showFallback, { once: true });
+
+        if (image.complete && image.naturalWidth === 0) {
+            showFallback();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (!drawer?.classList.contains('active')) {
+            return;
+        }
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
             closeDrawer();
+            return;
+        }
+
+        if (event.key !== 'Tab') {
+            return;
+        }
+
+        const focusableElements = Array.from(drawer.querySelectorAll(focusableSelector))
+            .filter((element) => element.getClientRects().length > 0);
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        if (!firstElement || !lastElement) {
+            event.preventDefault();
+            drawer.focus();
+            return;
+        }
+
+        if (event.shiftKey && (document.activeElement === firstElement || !drawer.contains(document.activeElement))) {
+            event.preventDefault();
+            lastElement.focus();
+        } else if (!event.shiftKey && (document.activeElement === lastElement || !drawer.contains(document.activeElement))) {
+            event.preventDefault();
+            firstElement.focus();
         }
     });
 });

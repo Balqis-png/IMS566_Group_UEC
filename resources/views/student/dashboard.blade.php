@@ -1,23 +1,18 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UEC Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+@extends('layouts.public')
+
+@section('title', 'Student and Staff Dashboard – UEC')
+
+@push('styles')
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+@endpush
+
+@section('content')
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
             <h1 class="h4 mb-1">UEC Dashboard</h1>
             <div class="text-muted small">{{ $user->name }} ({{ $user->email }}) · <span class="badge text-bg-secondary">{{ strtoupper($user->user_type ?? 'member') }}</span></div>
         </div>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button class="btn btn-outline-secondary btn-sm">Sign out</button>
-        </form>
     </div>
 
     {{-- Summary KPIs --}}
@@ -204,7 +199,7 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+@push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script>
@@ -253,5 +248,5 @@
         });
     }
 </script>
-</body>
-</html>
+@endpush
+@endsection

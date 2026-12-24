@@ -66,6 +66,161 @@ class Phase2FoundationTest extends TestCase
             ->assertViewHas('branch', fn ($loadedBranch): bool => $loadedBranch->is($branch));
     }
 
+    public function test_public_pages_do_not_expose_restricted_static_event_cards(): void
+    {
+        $restrictedTitles = [
+            'Creative Design Summit 2027',
+            'Laravel & AI Hackathon',
+            'Penang Digital Design Summit',
+        ];
+
+        foreach ([url('/'), url('/events')] as $url) {
+            $response = $this->get($url)->assertOk();
+
+            foreach ($restrictedTitles as $title) {
+                $response->assertDontSee($title);
+            }
+        }
+    }
+
+    public function test_public_header_links_to_the_dashboard_for_the_assigned_role(): void
+    {
+        $roleRoutes = [
+            'system_admin' => route('admin.dashboard'),
+            'iprmsa_branch_staff' => route('branch.dashboard'),
+            'iprmsa_ketua_staff' => route('branch.dashboard'),
+            'uitm_student' => route('dashboard'),
+            'uitm_staff' => route('dashboard'),
+        ];
+
+        foreach ($roleRoutes as $roleSlug => $dashboardUrl) {
+            $user = $this->userWithRole($roleSlug);
+
+            $this->actingAs($user)
+                ->get(url('/'))
+                ->assertOk()
+                ->assertSee('href="'.$dashboardUrl.'"', false);
+        }
+    }
+
+    public function test_guest_header_keeps_the_login_action(): void
+    {
+        $this->get(url('/'))
+            ->assertOk()
+            ->assertSee('href="'.route('login').'"', false)
+            ->assertSee('>Login</a>', false)
+            ->assertDontSee('id="uecAccountToggle"', false);
+    }
+
+    public function test_all_authenticated_dashboard_roles_receive_the_shared_navigation(): void
+    {
+        $dashboardRoles = [
+            'system_admin' => [route('admin.dashboard'), 'System Admin'],
+            'iprmsa_branch_staff' => [route('branch.dashboard'), 'IPRMSA Staff'],
+            'iprmsa_ketua_staff' => [route('branch.dashboard'), 'IPRMSA Ketua Staff'],
+            'uitm_student' => [route('dashboard'), 'UiTM Student'],
+            'uitm_staff' => [route('dashboard'), 'UiTM Staff'],
+        ];
+
+        foreach ($dashboardRoles as $roleSlug => [$dashboardUrl, $roleLabel]) {
+            $user = $this->userWithRole($roleSlug);
+
+            if (str_starts_with($roleSlug, 'iprmsa_')) {
+                $branch = IprmsaBranchFactory::new()->create();
+                $this->addBranchMember($user, $branch, $roleSlug === 'iprmsa_ketua_staff');
+            }
+
+            $this->actingAs($user)
+                ->get($dashboardUrl)
+                ->assertOk()
+                ->assertSee('id="uecMenuOpen"', false)
+                ->assertSee('id="uecDrawer"', false)
+                ->assertSee('id="uecAccountToggle"', false)
+                ->assertSee('id="uecAccountMenu"', false)
+                ->assertSee('data-theme-toggle', false)
+                ->assertSee('images/uitm.logo.webp')
+                ->assertSee('UiTM Event Calendar')
+                ->assertSee($user->name)
+                ->assertSee($roleLabel)
+                ->assertSee('href="'.url('/').'"', false)
+                ->assertSee('href="'.$dashboardUrl.'"', false)
+                ->assertSee('action="'.route('logout').'"', false)
+                ->assertDontSee('uec-account-link');
+        }
+    }
+
+    public function test_account_avatar_uses_a_verified_https_url_and_falls_back_to_initials(): void
+    {
+        $userWithAvatar = $this->userWithRole('uitm_student', [
+            'name' => 'Ada Lovelace',
+            'avatar_path' => 'https://profiles.example.test/ada.png',
+        ]);
+
+        $this->actingAs($userWithAvatar)
+            ->get(url('/'))
+            ->assertOk()
+            ->assertSee('src="https://profiles.example.test/ada.png"', false)
+            ->assertSee('Ada Lovelace')
+            ->assertSee('AL');
+
+        $userWithInvalidAvatar = $this->userWithRole('uitm_staff', [
+            'name' => 'Grace Hopper',
+            'avatar_path' => 'javascript:alert(1)',
+        ]);
+
+        $this->actingAs($userWithInvalidAvatar)
+            ->get(url('/'))
+            ->assertOk()
+            ->assertDontSee('javascript:alert(1)')
+            ->assertSee('GH');
+    }
+
+    public function test_student_dashboard_and_bookmarks_exclude_branch_only_events(): void
+    {
+        $student = $this->userWithRole('uitm_student', ['user_type' => 'student']);
+        $publicEvent = EventFactory::new()->publishedApproved()->create([
+            'title' => 'Visible public event',
+            'visibility' => 'public',
+        ]);
+        $uitmEvent = EventFactory::new()->publishedApproved()->create([
+            'title' => 'Visible UiTM event',
+            'visibility' => 'uitm_only',
+        ]);
+        $branchOnlyEvent = EventFactory::new()->publishedApproved()->create([
+            'title' => 'Hidden branch event',
+            'visibility' => 'branch_only',
+        ]);
+        Bookmark::query()->create(['user_id' => $student->id, 'event_id' => $branchOnlyEvent->id]);
+        $registration = RegistrationFactory::new()->uitmStudent($student)->create(['event_id' => $branchOnlyEvent->id]);
+        $ticket = Ticket::query()->create([
+            'registration_id' => $registration->id,
+            'ticket_code' => 'UEC-BRANCH-ONLY-001',
+            'qr_payload' => 'phase-4a-hidden-ticket-payload',
+            'status' => 'valid',
+            'issued_at' => now(),
+        ]);
+        Attendance::query()->create([
+            'ticket_id' => $ticket->id,
+            'checked_in_at' => now(),
+            'check_in_method' => 'manual',
+        ]);
+
+        $this->actingAs($student)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewHas('upcomingEvents', fn ($events): bool => $events->contains('id', $publicEvent->id)
+                && $events->contains('id', $uitmEvent->id)
+                && ! $events->contains('id', $branchOnlyEvent->id))
+            ->assertViewHas('savedEvents', fn ($events): bool => $events->isEmpty())
+            ->assertViewHas('registeredEvents', fn ($events): bool => $events->isEmpty())
+            ->assertViewHas('attendanceHistory', fn ($records): bool => $records->isEmpty())
+            ->assertDontSee($ticket->ticket_code)
+            ->assertDontSee($ticket->qr_payload);
+
+        $this->post(route('events.save', $branchOnlyEvent->id))->assertNotFound();
+        $this->assertDatabaseHas('bookmarks', ['user_id' => $student->id, 'event_id' => $branchOnlyEvent->id]);
+    }
+
     public function test_student_dashboard_reads_registrations_tickets_attendance_and_bookmarks(): void
     {
         $student = $this->userWithRole('uitm_student', ['user_type' => 'student']);

@@ -20,7 +20,7 @@ class StudentStaffDashboardController extends Controller
         $registrations = Registration::query()
             ->with(['event', 'ticket'])
             ->where('user_id', $user->id)
-            ->whereHas('event')
+            ->whereHas('event', fn ($query) => $query->whereIn('visibility', ['public', 'uitm_only']))
             ->latest('registered_at')
             ->get();
 
@@ -37,6 +37,7 @@ class StudentStaffDashboardController extends Controller
         $upcomingEvents = Event::query()
             ->where('approval_status', 'approved')
             ->whereIn('status', ['published', 'ongoing'])
+            ->whereIn('visibility', ['public', 'uitm_only'])
             ->where('start_datetime', '>=', now())
             ->orderBy('start_datetime')
             ->limit(12)
@@ -58,7 +59,8 @@ class StudentStaffDashboardController extends Controller
             ->with(['ticket.registration.event'])
             ->whereHas('ticket.registration', fn ($query) => $query
                 ->where('user_id', $user->id)
-                ->whereHas('event'))
+                ->whereHas('event', fn ($eventQuery) => $eventQuery
+                    ->whereIn('visibility', ['public', 'uitm_only'])))
             ->latest('checked_in_at')
             ->get()
             ->map(fn (Attendance $attendance): object => (object) [
@@ -71,7 +73,7 @@ class StudentStaffDashboardController extends Controller
         $savedEvents = Bookmark::query()
             ->with('event')
             ->where('user_id', $user->id)
-            ->whereHas('event')
+            ->whereHas('event', fn ($query) => $query->whereIn('visibility', ['public', 'uitm_only']))
             ->latest()
             ->get()
             ->map(fn (Bookmark $bookmark): object => (object) [
@@ -117,6 +119,7 @@ class StudentStaffDashboardController extends Controller
         Event::query()
             ->where('approval_status', 'approved')
             ->whereIn('status', ['published', 'ongoing'])
+            ->whereIn('visibility', ['public', 'uitm_only'])
             ->findOrFail($event);
 
         $bookmark = Bookmark::query()

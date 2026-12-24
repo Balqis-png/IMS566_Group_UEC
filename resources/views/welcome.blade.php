@@ -57,21 +57,6 @@
 
             <div class="col-md-4">
                 <div class="uec-card overflow-hidden h-100 d-flex flex-column">
-                    <div class="p-4 d-flex align-items-end justify-content-between" style="height: 170px; background: linear-gradient(135deg, #27272A, #52525B); color: #fff;">
-                        <span class="badge rounded-pill bg-warning text-dark">UiTM Only</span>
-                        <span class="badge rounded-pill bg-light text-dark">Perak</span>
-                    </div>
-                    <div class="p-3 flex-grow-1 d-flex flex-column">
-                        <small style="color: var(--uec-muted);">05 Jan 2027 • 9:00 AM</small>
-                        <h3 class="h6 fw-bold mt-1 mb-2">Creative Design Summit 2027</h3>
-                        <p class="small flex-grow-1" style="color: var(--uec-muted);">UiTM Seri Iskandar • Login required for registration.</p>
-                        <a href="{{ url('/events/2') }}" class="btn btn-outline-secondary btn-sm w-100 rounded-pill">Preview Event</a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="uec-card overflow-hidden h-100 d-flex flex-column">
                     <div class="p-4 d-flex align-items-end justify-content-between" style="height: 170px; background: linear-gradient(135deg, #18181B, #4D7C0F); color: #fff;">
                         <span class="badge rounded-pill" style="background: var(--uec-accent); color: #18181B;">Public</span>
                         <span class="badge rounded-pill bg-light text-dark">Johor</span>
