@@ -34,7 +34,6 @@ html {
 
 body {
     min-width: 320px;
-    overflow-x: hidden;
     background-color: var(--uec-bg);
     color: var(--uec-text);
     font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -255,6 +254,342 @@ body {
     transform: rotate(180deg);
 }
 
+.uec-login-modal .modal-dialog {
+    max-width: 33rem;
+}
+
+.uec-login-modal .modal-content,
+.uec-login-option-card {
+    overflow: hidden;
+    border: 1px solid var(--uec-border);
+    border-radius: 1.4rem;
+    background: var(--uec-card);
+    color: var(--uec-text);
+    box-shadow: 0 24px 70px rgba(24, 24, 27, 0.18);
+}
+
+.uec-login-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.35rem 1.4rem 1rem;
+}
+
+.uec-auth-brandline {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.85rem;
+    color: var(--uec-muted);
+    font-size: 0.78rem;
+    font-weight: 650;
+}
+
+.uec-auth-brandline .uec-logo-badge {
+    padding: 0.27rem 0.5rem;
+    border-radius: 0.45rem;
+    font-size: 0.7rem;
+}
+
+.uec-login-modal-header h2,
+.uec-login-page-heading h1 {
+    margin: 0;
+    color: var(--uec-text);
+    font-size: clamp(1.2rem, 3vw, 1.55rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+}
+
+.uec-login-modal-header p,
+.uec-login-option-card > p,
+.uec-login-page-heading > p {
+    margin: 0.4rem 0 0;
+    color: var(--uec-muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+.uec-modal-close {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--uec-border);
+    border-radius: 0.8rem;
+    background: var(--uec-bg);
+    color: var(--uec-text);
+}
+
+.uec-modal-close svg {
+    width: 17px;
+    height: 17px;
+}
+
+.uec-auth-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem;
+    margin: 0 1.4rem;
+    padding: 0.3rem;
+    border-radius: 0.9rem;
+    background: var(--uec-bg);
+}
+
+.uec-auth-tab {
+    min-height: 42px;
+    padding: 0.55rem 0.6rem;
+    border: 0;
+    border-radius: 0.65rem;
+    background: transparent;
+    color: var(--uec-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.uec-auth-tab.active {
+    background: var(--uec-card);
+    color: var(--uec-text);
+    box-shadow: 0 1px 4px rgba(24, 24, 27, 0.12);
+}
+
+.uec-login-modal-body {
+    padding: 1rem 1.4rem 1.4rem;
+}
+
+.uec-auth-note {
+    margin-bottom: 1rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--uec-border);
+    border-radius: 0.9rem;
+    background: var(--uec-bg);
+    color: var(--uec-muted);
+    font-size: 0.83rem;
+    line-height: 1.55;
+}
+
+.uec-auth-note strong {
+    display: block;
+    margin-bottom: 0.22rem;
+    color: var(--uec-text);
+}
+
+.uec-auth-note p {
+    margin: 0;
+}
+
+.uec-auth-note code {
+    color: var(--uec-primary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+[data-theme="dark"] .uec-auth-note code {
+    color: var(--uec-accent);
+}
+
+.uec-auth-google,
+.uec-auth-submit {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--uec-primary);
+    border-radius: 0.85rem;
+    background: var(--uec-primary);
+    color: #FFFFFF;
+    font-size: 0.92rem;
+    font-weight: 750;
+    text-decoration: none;
+    transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.uec-auth-google:hover,
+.uec-auth-google:focus-visible,
+.uec-auth-submit:hover,
+.uec-auth-submit:focus-visible {
+    transform: translateY(-1px);
+    background: #303036;
+    color: #FFFFFF;
+}
+
+.uec-auth-google svg {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 auto;
+}
+
+[data-theme="dark"] .uec-auth-google,
+[data-theme="dark"] .uec-auth-submit {
+    border-color: #FFFFFF;
+    background: #FFFFFF;
+    color: #18181B;
+}
+
+[data-theme="dark"] .uec-auth-google:hover,
+[data-theme="dark"] .uec-auth-google:focus-visible,
+[data-theme="dark"] .uec-auth-submit:hover,
+[data-theme="dark"] .uec-auth-submit:focus-visible {
+    background: #E4E4E7;
+    color: #18181B;
+}
+
+.uec-auth-form {
+    display: grid;
+    gap: 1rem;
+}
+
+.uec-auth-field label {
+    display: block;
+    margin-bottom: 0.4rem;
+    color: var(--uec-text);
+    font-size: 0.83rem;
+    font-weight: 700;
+}
+
+.uec-auth-field .form-control {
+    min-height: 46px;
+    border: 1px solid var(--uec-border);
+    border-radius: 0.75rem;
+    background: var(--uec-bg);
+    color: var(--uec-text);
+}
+
+.uec-auth-field .form-control::placeholder {
+    color: var(--uec-muted);
+    opacity: 0.85;
+}
+
+.uec-auth-field .form-control:focus {
+    border-color: var(--uec-primary);
+    background: var(--uec-card);
+    color: var(--uec-text);
+    box-shadow: 0 0 0 0.2rem rgba(196, 240, 68, 0.35);
+}
+
+[data-theme="dark"] .uec-auth-field .form-control:focus {
+    border-color: var(--uec-accent);
+}
+
+.uec-auth-field .form-control[aria-invalid="true"] {
+    border-color: #B42318;
+}
+
+.uec-password-field {
+    position: relative;
+}
+
+.uec-password-field .form-control {
+    padding-right: 4rem;
+}
+
+.uec-password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.55rem;
+    min-width: 2.6rem;
+    padding: 0.3rem;
+    transform: translateY(-50%);
+    border: 0;
+    border-radius: 0.45rem;
+    background: transparent;
+    color: var(--uec-muted);
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.uec-password-toggle:hover {
+    background: var(--uec-secondary);
+    color: var(--uec-primary);
+}
+
+.uec-auth-error {
+    margin: 0.35rem 0 0;
+    color: #B42318;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+[data-theme="dark"] .uec-auth-error {
+    color: #FF8A80;
+}
+
+.uec-auth-submit {
+    border-color: var(--uec-accent);
+    background: var(--uec-accent);
+    color: var(--uec-primary);
+}
+
+.uec-auth-submit:hover,
+.uec-auth-submit:focus-visible {
+    background: var(--uec-accent-hover);
+    color: var(--uec-primary);
+}
+
+.uec-login-page {
+    max-width: 56rem;
+    margin-inline: auto;
+}
+
+.uec-login-page-heading {
+    max-width: 42rem;
+    margin: 0 auto 1.5rem;
+    text-align: center;
+}
+
+.uec-login-page-heading > .uec-logo-badge {
+    margin-bottom: 0.8rem;
+}
+
+.uec-login-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.uec-login-option-card {
+    padding: 1.2rem;
+}
+
+.uec-login-option-card h2 {
+    margin: 0;
+    color: var(--uec-text);
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.uec-login-option-card > p {
+    min-height: 2.8rem;
+    margin-bottom: 1rem;
+}
+
+.uec-auth-alert {
+    margin: 0 auto 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid #F1A9A2;
+    border-radius: 0.85rem;
+    background: #FEF3F2;
+    color: #7A271A;
+    font-size: 0.88rem;
+}
+
+.uec-auth-alert ul {
+    margin: 0.4rem 0 0;
+    padding-left: 1.2rem;
+}
+
+[data-theme="dark"] .uec-auth-alert {
+    border-color: #7A271A;
+    background: #3B1B1B;
+    color: #FEE4E2;
+}
+
 .uec-icon-btn {
     display: inline-flex;
     width: 42px;
@@ -453,6 +788,36 @@ body {
 
     .uec-account-toggle {
         gap: 0.2rem;
+    }
+
+    .uec-login-modal .modal-dialog {
+        margin: 0.5rem;
+    }
+
+    .uec-login-modal-header {
+        padding: 1rem 1rem 0.8rem;
+    }
+
+    .uec-auth-tabs {
+        margin-inline: 1rem;
+    }
+
+    .uec-auth-tab {
+        min-height: 44px;
+        padding-inline: 0.35rem;
+        font-size: 0.75rem;
+    }
+
+    .uec-login-modal-body {
+        padding: 0.8rem 1rem 1rem;
+    }
+
+    .uec-login-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .uec-login-option-card > p {
+        min-height: 0;
     }
 
     .uec-drawer {

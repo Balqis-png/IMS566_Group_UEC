@@ -7,8 +7,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeButton = document.getElementById('uecMenuClose');
     const accountToggle = document.getElementById('uecAccountToggle');
     const accountMenu = document.getElementById('uecAccountMenu');
+    const loginModalElement = document.getElementById('uecLoginModal');
+    const loginModalInstance = loginModalElement && window.bootstrap?.Modal
+        ? window.bootstrap.Modal.getOrCreateInstance(loginModalElement, { backdrop: true, keyboard: true, focus: true })
+        : null;
+    const loginModalTriggers = document.querySelectorAll('[data-login-modal-trigger]');
     const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     let drawerReturnFocus = null;
+    let loginModalReturnFocus = null;
     let previousBodyOverflow = '';
 
     const readSavedTheme = () => {
@@ -96,7 +102,9 @@ document.addEventListener('DOMContentLoaded', () => {
     overlay?.addEventListener('click', () => closeDrawer());
 
     drawer?.querySelectorAll('a[href]').forEach((link) => {
-        link.addEventListener('click', () => closeDrawer());
+        if (!link.hasAttribute('data-login-modal-trigger')) {
+            link.addEventListener('click', () => closeDrawer());
+        }
     });
 
     function closeAccountMenu(restoreFocus = false) {
@@ -128,6 +136,59 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             closeAccountMenu(true);
         }
+    });
+
+    function openLoginModal(trigger) {
+        if (!loginModalElement || !loginModalInstance) {
+            return false;
+        }
+
+        loginModalReturnFocus = drawer?.contains(trigger) ? openButton : trigger;
+
+        if (drawer?.classList.contains('active')) {
+            closeDrawer(false);
+        }
+
+        loginModalInstance.show();
+
+        return true;
+    }
+
+    loginModalTriggers.forEach((trigger) => {
+        trigger.addEventListener('click', (event) => {
+            if (openLoginModal(trigger)) {
+                event.preventDefault();
+            }
+        });
+    });
+
+    loginModalElement?.addEventListener('hidden.bs.modal', () => {
+        const focusTarget = loginModalReturnFocus;
+        loginModalReturnFocus = null;
+
+        if (focusTarget instanceof HTMLElement && focusTarget.isConnected) {
+            focusTarget.focus();
+        }
+    });
+
+    if (loginModalElement?.dataset.openOnLoad === 'true') {
+        loginModalInstance?.show();
+    }
+
+    document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const input = document.getElementById(button.dataset.passwordInput);
+
+            if (!(input instanceof HTMLInputElement)) {
+                return;
+            }
+
+            const isVisible = input.type === 'text';
+            input.type = isVisible ? 'password' : 'text';
+            button.setAttribute('aria-label', isVisible ? 'Show password' : 'Hide password');
+            button.setAttribute('aria-pressed', String(!isVisible));
+            button.textContent = isVisible ? 'Show' : 'Hide';
+        });
     });
 
     document.addEventListener('click', (event) => {

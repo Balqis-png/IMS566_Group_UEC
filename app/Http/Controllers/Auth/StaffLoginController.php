@@ -28,20 +28,20 @@ class StaffLoginController extends Controller
         // 1. Verify account exists and password matches
         if (! $user || ! $user->password || ! Hash::check($credentials['password'], $user->password)) {
             return back()
-                ->withInput($request->only('email'))
+                ->withInput(['email' => $email, 'auth_tab' => 'management'])
                 ->withErrors(['email' => 'Invalid email or password.']);
         }
 
         if (! $user->is_active) {
             return back()
-                ->withInput($request->only('email'))
+                ->withInput(['email' => $email, 'auth_tab' => 'management'])
                 ->withErrors(['email' => 'Your account is inactive. Please contact the administrator.']);
         }
 
         // 2. Allow password login only for System Admin & IPRMSA Branch roles
         if (! $user->hasRole(['system_admin', 'iprmsa_ketua_staff', 'iprmsa_branch_staff'])) {
             return back()
-                ->withInput($request->only('email'))
+                ->withInput(['email' => $email, 'auth_tab' => 'management'])
                 ->withErrors(['email' => 'This account is not allowed to sign in with a password. Please use Sign in with Google.']);
         }
 

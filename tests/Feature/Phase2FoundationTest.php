@@ -109,7 +109,97 @@ class Phase2FoundationTest extends TestCase
             ->assertOk()
             ->assertSee('href="'.route('login').'"', false)
             ->assertSee('>Login</a>', false)
+            ->assertSee('id="uecLoginModal"', false)
+            ->assertSee('data-login-modal-trigger', false)
+            ->assertSee('href="'.route('google.redirect').'"', false)
+            ->assertSee('action="'.route('login.attempt').'"', false)
+            ->assertSee('name="_token"', false)
+            ->assertSee('data-password-toggle', false)
             ->assertDontSee('id="uecAccountToggle"', false);
+    }
+
+    public function test_standalone_login_fallback_renders_both_real_authentication_routes(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertViewIs('auth.login')
+            ->assertSee('href="'.route('google.redirect').'"', false)
+            ->assertSee('action="'.route('login.attempt').'"', false)
+            ->assertSee('name="_token"', false)
+            ->assertSee('data-password-toggle', false)
+            ->assertSee('id="page-email"', false)
+            ->assertSee('id="page-password"', false)
+            ->assertDontSee('id="uecLoginModal"', false);
+    }
+
+    public function test_failed_management_login_returns_to_the_modal_tab_without_flashing_password(): void
+    {
+        $response = $this->from(url('/'))
+            ->followingRedirects()
+            ->post(route('login.attempt'), [
+                'auth_tab' => 'management',
+                'email' => 'manager@example.test',
+                'password' => 'do-not-retain-this-password',
+            ]);
+
+        $response
+            ->assertOk()
+            ->assertSee('Invalid email or password.')
+            ->assertSee('data-open-on-load="true"', false)
+            ->assertSee('id="uec-tab-management"', false)
+            ->assertSee('uec-auth-tab active', false)
+            ->assertSee('aria-selected="true"', false)
+            ->assertSee('value="manager@example.test"', false)
+            ->assertDontSee('do-not-retain-this-password');
+    }
+
+    public function test_standalone_login_fallback_displays_failed_authentication_errors(): void
+    {
+        $response = $this->from(route('login'))
+            ->followingRedirects()
+            ->post(route('login.attempt'), [
+                'auth_tab' => 'management',
+                'email' => 'manager@example.test',
+                'password' => 'standalone-password-value',
+            ]);
+
+        $response
+            ->assertOk()
+            ->assertSee('Invalid email or password.')
+            ->assertSee('Sign in to UiTM Event Calendar')
+            ->assertDontSee('id="uecLoginModal"', false)
+            ->assertDontSee('standalone-password-value');
+    }
+
+    public function test_uitm_account_is_not_allowed_to_use_management_password_login(): void
+    {
+        $student = $this->userWithRole('uitm_student', ['user_type' => 'student']);
+
+        $this->from(url('/'))
+            ->post(route('login.attempt'), [
+                'auth_tab' => 'management',
+                'email' => $student->email,
+                'password' => 'password',
+            ])
+            ->assertRedirect(url('/'))
+            ->assertSessionHasErrors('email')
+            ->assertSessionHas('_old_input.auth_tab', 'management');
+
+        $this->assertGuest();
+    }
+
+    public function test_google_authentication_errors_are_visible_on_the_standalone_fallback(): void
+    {
+        Socialite::fake('google', SocialiteUser::fake([
+            'email' => 'student@student.uitm.edu.my',
+            'verified_email' => false,
+        ]));
+
+        $this->followingRedirects()
+            ->get(route('google.callback'))
+            ->assertOk()
+            ->assertSee('Sign-in could not be completed.')
+            ->assertSee('Google must verify your email address before sign-in.');
     }
 
     public function test_all_authenticated_dashboard_roles_receive_the_shared_navigation(): void
@@ -145,6 +235,7 @@ class Phase2FoundationTest extends TestCase
                 ->assertSee('href="'.url('/').'"', false)
                 ->assertSee('href="'.$dashboardUrl.'"', false)
                 ->assertSee('action="'.route('logout').'"', false)
+                ->assertDontSee('id="uecLoginModal"', false)
                 ->assertDontSee('uec-account-link');
         }
     }

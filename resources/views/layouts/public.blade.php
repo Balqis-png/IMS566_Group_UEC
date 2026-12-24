@@ -94,7 +94,7 @@
                 </button>
 
                 @guest
-                    <a href="{{ route('login') }}" class="btn btn-uec-accent uec-login-link">Login</a>
+                    <a href="{{ route('login') }}" class="btn btn-uec-accent uec-login-link" data-login-modal-trigger>Login</a>
                 @else
                     <div class="uec-account-control">
                         <button
@@ -178,7 +178,7 @@
 
         <div class="pt-3 border-top uec-drawer-footer">
             @guest
-                <a href="{{ route('login') }}" class="btn btn-uec-accent w-100">Login</a>
+                <a href="{{ route('login') }}" class="btn btn-uec-accent w-100" data-login-modal-trigger>Login</a>
             @else
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
@@ -201,6 +201,12 @@
             </div>
         </div>
     </aside>
+
+    @guest
+        @unless (request()->routeIs('login'))
+            @include('auth.partials.login-modal')
+        @endunless
+    @endguest
 
     <main class="py-4 py-md-5">
         @yield('content')
