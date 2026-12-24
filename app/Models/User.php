@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 
 class User extends Authenticatable
 {
@@ -107,15 +109,54 @@ class User extends Authenticatable
         return $this->hasMany(AuditLog::class);
     }
 
-    public function hasRole(string $slug): bool
+    // Check one or more role slugs against the user's assigned roles
+    public function hasRole(string|array $slugs): bool
     {
-        return $this->roles()->where('slug', $slug)->exists();
+        $slugs = (array) $slugs;
+
+        return $this->roles()->whereIn('slug', $slugs)->exists();
     }
 
-    public function hasPermission(string $permissionSlug): bool
+    // Fetch the user's IPRMSA branch membership record
+    public function branchMembership()
     {
-        return $this->roles()
-            ->whereHas('permissions', fn ($query) => $query->where('slug', $permissionSlug))
-            ->exists();
+        return DB::table('branch_members')
+            ->where('user_id', $this->id)
+            ->first();
+    }
+
+    // Return the assigned IPRMSA branch ID, if any
+    public function branchId(): ?int
+    {
+        return $this->branchMembership()?->branch_id;
+    }
+
+    // Check whether the user is marked as Ketua Staff (is_lead) for a branch
+    public function isBranchLead(?int $branchId = null): bool
+    {
+        $query = DB::table('branch_members')
+            ->where('user_id', $this->id)
+            ->where('is_lead', 1);
+
+        if ($branchId !== null) {
+            $query->where('branch_id', $branchId);
+        }
+
+        return $query->exists();
+    }
+
+    public function dashboardUrl(): string
+    {
+        if ($this->hasRole('system_admin') && Route::has('admin.dashboard')) {
+            return route('admin.dashboard');
+        }
+
+        if ($this->hasRole(['iprmsa_ketua_staff', 'iprmsa_branch_staff']) && Route::has('branch.dashboard')) {
+            return route('branch.dashboard');
+        }
+
+        return Route::has('dashboard')
+            ? route('dashboard')
+            : url('/');
     }
 }

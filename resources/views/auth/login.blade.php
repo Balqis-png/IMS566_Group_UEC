@@ -20,4 +20,30 @@
         </div>
     </div>
 </div>
+
+<hr class="my-4">
+<h6 class="text-center text-muted mb-3">Admin &amp; IPRMSA Branch Login</h6>
+
+@if ($errors->any())
+    <div class="alert alert-danger py-2 small">
+        {{ $errors->first() }}
+    </div>
+@endif
+
+<form method="POST" action="{{ route('login.attempt') }}">
+    @csrf
+    <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <input type="email" name="email" id="email" class="form-control"
+               value="{{ old('email') }}" required autocomplete="email">
+    </div>
+
+    <div class="mb-3">
+        <label for="password" class="form-label">Password</label>
+        <input type="password" name="password" id="password" class="form-control"
+               required autocomplete="current-password">
+    </div>
+
+    <button type="submit" class="btn btn-dark w-100">Sign In</button>
+</form>
 @endsection
