@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 
 class User extends Authenticatable
 {
@@ -118,7 +120,7 @@ class User extends Authenticatable
     // Fetch the user's IPRMSA branch membership record
     public function branchMembership()
     {
-        return \Illuminate\Support\Facades\DB::table('branch_members')
+        return DB::table('branch_members')
             ->where('user_id', $this->id)
             ->first();
     }
@@ -132,7 +134,7 @@ class User extends Authenticatable
     // Check whether the user is marked as Ketua Staff (is_lead) for a branch
     public function isBranchLead(?int $branchId = null): bool
     {
-        $query = \Illuminate\Support\Facades\DB::table('branch_members')
+        $query = DB::table('branch_members')
             ->where('user_id', $this->id)
             ->where('is_lead', 1);
 
@@ -142,3 +144,19 @@ class User extends Authenticatable
 
         return $query->exists();
     }
+
+    public function dashboardUrl(): string
+    {
+        if ($this->hasRole('system_admin') && Route::has('admin.dashboard')) {
+            return route('admin.dashboard');
+        }
+
+        if ($this->hasRole(['iprmsa_ketua_staff', 'iprmsa_branch_staff']) && Route::has('branch.dashboard')) {
+            return route('branch.dashboard');
+        }
+
+        return Route::has('dashboard')
+            ? route('dashboard')
+            : url('/');
+    }
+}

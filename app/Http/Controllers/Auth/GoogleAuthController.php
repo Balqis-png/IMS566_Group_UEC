@@ -1,12 +1,16 @@
 <?php
 
 namespace App\Http\Controllers\Auth;
-use App\Services\BranchAccessService;
+
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\BranchAccessService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Throwable;
@@ -57,9 +61,11 @@ class GoogleAuthController extends Controller
 
             $user->update(['avatar_path' => $googleUser->getAvatar()]);
 
-
-             // Sync IPRMSA branch assignment from approved branch_email_addresses
+            // Sync IPRMSA branch assignment from approved branch_email_addresses
             app(BranchAccessService::class)->syncBranchFromEmail($user);
+
+            // Assign default role in user_roles if none exists yet
+            $this->syncDefaultRoleFromGoogle($user, $domain);
 
             Auth::login($user, true);
             request()->session()->regenerate();
@@ -72,12 +78,43 @@ class GoogleAuthController extends Controller
                 return redirect()->intended(route('branch.dashboard'));
             }
 
-            return redirect()->intended(route('dashboard'));
+            if (Route::has('student.dashboard') && $user->hasRole('uitm_student')) {
+                return redirect()->intended(route('student.dashboard'));
+            }
+
+            return Route::has('dashboard')
+                ? redirect()->intended(route('dashboard'))
+                : redirect()->intended('/');
         } catch (Throwable $e) {
             Log::error('Google OAuth callback failed', ['error' => $e->getMessage()]);
 
             return redirect('/login')->withErrors([
                 'email' => 'Google sign-in failed. Please try again.',
+            ]);
+        }
+    }
+
+    private function syncDefaultRoleFromGoogle(User $user, string $domain): void
+    {
+        if (! Schema::hasTable('user_roles') || ! Schema::hasTable('roles')) {
+            return;
+        }
+
+        $hasExistingRole = DB::table('user_roles')
+            ->where('user_id', $user->id)
+            ->exists();
+
+        if ($hasExistingRole) {
+            return;
+        }
+
+        $roleSlug = $domain === 'staff.uitm.edu.my' ? 'uitm_staff' : 'uitm_student';
+        $roleId = DB::table('roles')->where('slug', $roleSlug)->value('id');
+
+        if ($roleId) {
+            DB::table('user_roles')->insertOrIgnore([
+                'user_id' => $user->id,
+                'role_id' => $roleId,
             ]);
         }
     }
