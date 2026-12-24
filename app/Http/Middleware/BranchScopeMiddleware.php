@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Event;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,14 +17,12 @@ class BranchScopeMiddleware
             return redirect()->route('login');
         }
 
-        // System Admin is allowed to view all branches
-        if ($user->hasRole('system_admin')) {
-            return $next($request);
-        }
+        $memberships = $user->branchMemberships()
+            ->whereHas('branch', fn ($query) => $query->where('is_active', true))
+            ->get();
+        $branchIds = $memberships->pluck('branch_id')->map(fn ($branchId) => (int) $branchId)->all();
 
-        $userBranchId = $user->branchId();
-
-        if (! $userBranchId) {
+        if ($branchIds === []) {
             abort(403, 'No IPRMSA branch is assigned to this account.');
         }
 
@@ -31,11 +30,17 @@ class BranchScopeMiddleware
         $routeBranch = $request->route('branch') ?? $request->route('branchId');
         $targetBranchId = is_object($routeBranch) ? ($routeBranch->id ?? null) : $routeBranch;
 
-        if ($targetBranchId !== null && (int) $targetBranchId !== (int) $userBranchId) {
+        if ($targetBranchId !== null && ! in_array((int) $targetBranchId, $branchIds, true)) {
             abort(403, 'Access to another branch is not authorized.');
         }
 
-        $request->attributes->set('branch_id', $userBranchId);
+        $eventId = $request->route('event') ?? $request->route('id');
+        if ($eventId !== null) {
+            Event::query()->whereIn('branch_id', $branchIds)->findOrFail($eventId);
+        }
+
+        $request->attributes->set('branch_ids', $branchIds);
+        $request->attributes->set('branch_id', $branchIds[0]);
 
         return $next($request);
     }

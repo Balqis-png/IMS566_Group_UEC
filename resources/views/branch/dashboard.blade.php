@@ -99,7 +99,7 @@
                         <tr>
                             <td>{{ $event->id }}</td>
                             <td>{{ $event->title ?? $event->name ?? 'Untitled Event' }}</td>
-                            <td><span class="badge bg-warning text-dark">{{ $event->status ?? 'pending' }}</span></td>
+                            <td><span class="badge bg-warning text-dark">{{ $event->approval_status }}</span></td>
                             @if ($isKetua)
                                 <td class="text-end">
                                     <form method="POST" action="{{ route('branch.events.approve', $event->id) }}" class="d-inline">
@@ -108,6 +108,7 @@
                                     </form>
                                     <form method="POST" action="{{ route('branch.events.reject', $event->id) }}" class="d-inline">
                                         @csrf
+                                        <input type="text" name="remarks" class="form-control form-control-sm d-inline-block w-auto" maxlength="2000" placeholder="Reason" aria-label="Rejection reason" required>
                                         <button type="submit" class="btn btn-danger btn-sm">Reject</button>
                                     </form>
                                 </td>
@@ -141,7 +142,7 @@
                         <tr>
                             <td>{{ $event->id }}</td>
                             <td>{{ $event->title ?? $event->name ?? 'Untitled Event' }}</td>
-                            <td>{{ $event->start_date ?? '-' }}</td>
+                            <td>{{ $event->start_datetime?->format('d M Y, h:i A') ?? '-' }}</td>
                             <td><span class="badge bg-success">{{ $event->status ?? 'approved' }}</span></td>
                         </tr>
                     @empty

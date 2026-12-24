@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Event;
+use App\Models\IprmsaBranch;
+use App\Models\Registration;
+use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class AdminDashboardController extends Controller
 {
@@ -13,53 +15,28 @@ class AdminDashboardController extends Controller
     {
         $user = auth()->user();
 
-        $roleSlug = DB::table('user_roles')
-            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('user_roles.user_id', $user->id)
-            ->value('roles.slug') ?? 'public';
+        $roleSlug = $user->roles()->value('slug') ?? 'public';
 
         $stats = [
-            'total_users' => Schema::hasTable('users') ? DB::table('users')->count() : 0,
-            'total_branches' => Schema::hasTable('iprmsa_branches') ? DB::table('iprmsa_branches')->count() : 0,
-            'total_events' => Schema::hasTable('events') ? DB::table('events')->count() : 0,
-            'total_registrations' => Schema::hasTable('event_registrations')
-                ? DB::table('event_registrations')->count()
-                : (Schema::hasTable('registrations') ? DB::table('registrations')->count() : 0),
+            'total_users' => User::query()->count(),
+            'total_branches' => IprmsaBranch::query()->count(),
+            'total_events' => Event::query()->count(),
+            'total_registrations' => Registration::query()->count(),
         ];
 
         $eventsOverview = [
-            'draft' => 0,
-            'pending' => 0,
-            'approved' => 0,
-            'rejected' => 0,
+            'draft' => Event::query()->where('status', 'draft')->count(),
+            'pending' => Event::query()->where('approval_status', 'pending')->count(),
+            'approved' => Event::query()->where('approval_status', 'approved')->count(),
+            'rejected' => Event::query()->where('approval_status', 'rejected')->count(),
         ];
 
-        if (Schema::hasTable('events') && Schema::hasColumn('events', 'status')) {
-            $counts = DB::table('events')
-                ->select('status', DB::raw('COUNT(*) as total'))
-                ->groupBy('status')
-                ->pluck('total', 'status');
+        $branches = IprmsaBranch::query()
+            ->select(['id', 'name', 'code', 'is_active'])
+            ->orderBy('name')
+            ->get();
 
-            foreach (array_keys($eventsOverview) as $key) {
-                $eventsOverview[$key] = (int) ($counts[$key] ?? 0);
-            }
-        }
-
-        $branches = Schema::hasTable('iprmsa_branches')
-            ? DB::table('iprmsa_branches')
-                ->select('id', 'name', 'code', 'is_active')
-                ->orderBy('name')
-                ->get()
-            : collect();
-
-        $recentEvents = collect();
-        if (Schema::hasTable('events')) {
-            $query = DB::table('events');
-            if (Schema::hasColumn('events', 'created_at')) {
-                $query->orderByDesc('created_at');
-            }
-            $recentEvents = $query->limit(8)->get();
-        }
+        $recentEvents = Event::query()->latest('created_at')->limit(8)->get();
 
         $settings = [
             'app_name' => config('app.name', 'UEC'),
@@ -68,13 +45,13 @@ class AdminDashboardController extends Controller
         ];
 
         return view('admin.dashboard', [
-        'roleType' => $roleSlug,
-        'stats' => $stats,
-        'eventsOverview' => $eventsOverview,
-        'branches' => $branches,
-        'recentEvents' => $recentEvents,
-        'settings' => $settings,
-]);
+            'roleType' => $roleSlug,
+            'stats' => $stats,
+            'eventsOverview' => $eventsOverview,
+            'branches' => $branches,
+            'recentEvents' => $recentEvents,
+            'settings' => $settings,
+        ]);
     }
 
     public function updateSettings(Request $request)

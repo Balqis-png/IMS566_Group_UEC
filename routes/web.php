@@ -1,13 +1,13 @@
 <?php
-use App\Http\Controllers\Auth\StaffLoginController;
+
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Auth\GoogleAuthController;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Auth\StaffLoginController;
 use App\Http\Controllers\Branch\BranchDashboardController;
 use App\Http\Controllers\StudentStaffDashboardController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
@@ -35,11 +35,6 @@ Route::middleware('auth')->group(function () {
 
         return redirect('/login');
     })->name('logout');
-
-    // Existing student & staff dashboard (kept intact)
-    Route::get('/dashboard', function (Request $request) {
-        return view('dashboard', ['user' => $request->user()]);
-    })->name('dashboard');
 });
 
 // System Admin dashboard
@@ -53,13 +48,15 @@ Route::middleware(['auth', 'role:system_admin'])
     });
 
 // IPRMSA Branch dashboard (Ketua Staff & Branch Staff, scoped by branch)
-Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff'])
+Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff', 'branch.scope'])
     ->prefix('branch')
     ->name('branch.')
     ->group(function () {
         Route::get('/dashboard', [BranchDashboardController::class, 'index'])->name('dashboard');
+        Route::post('/events/{id}/submit', [BranchDashboardController::class, 'submitEvent'])->name('events.submit');
         Route::post('/events/{id}/approve', [BranchDashboardController::class, 'approveEvent'])->name('events.approve');
         Route::post('/events/{id}/reject', [BranchDashboardController::class, 'rejectEvent'])->name('events.reject');
+        Route::post('/events/{id}/request-revision', [BranchDashboardController::class, 'requestRevision'])->name('events.revision');
     });
 
 // Student & Staff dashboard (Google OAuth UiTM accounts)

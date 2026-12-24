@@ -3,35 +3,31 @@
 namespace App\Http\Controllers\Branch;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
+use App\Models\Event;
+use App\Models\EventApproval;
+use App\Models\Registration;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class BranchDashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request): View
     {
-        $user = auth()->user();
+        $user = $request->user();
+        $membership = $user->branchMemberships()
+            ->with('branch')
+            ->whereHas('branch', fn ($query) => $query->where('is_active', true))
+            ->orderByDesc('is_lead')
+            ->orderBy('branch_id')
+            ->first();
+        $branch = $membership?->branch;
+        $branchId = $branch?->id;
+        $isKetua = $user->hasRole('iprmsa_ketua_staff') && (bool) $membership?->is_lead;
 
-        $roleSlug = DB::table('user_roles')
-            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('user_roles.user_id', $user->id)
-            ->value('roles.slug') ?? 'public';
-
-        $isKetua = ($roleSlug === 'iprmsa_ketua_staff');
-
-        // Get user's assigned branch
-        $branchMember = Schema::hasTable('branch_members')
-            ? DB::table('branch_members')
-                ->join('iprmsa_branches', 'iprmsa_branches.id', '=', 'branch_members.branch_id')
-                ->where('branch_members.user_id', $user->id)
-                ->select('iprmsa_branches.id', 'iprmsa_branches.name', 'branch_members.is_lead')
-                ->first()
-            : null;
-
-        $branchId = $branchMember->id ?? null;
-
-        // Branch Event Statistics
         $eventStats = [
             'total' => 0,
             'draft' => 0,
@@ -39,101 +35,55 @@ class BranchDashboardController extends Controller
             'approved' => 0,
             'rejected' => 0,
         ];
-
         $upcomingEvents = collect();
         $pendingApprovals = collect();
         $branchReports = collect();
-
-        $hasEvents = Schema::hasTable('events');
-        $hasBranchCol = $hasEvents && Schema::hasColumn('events', 'branch_id');
-        $hasStatusCol = $hasEvents && Schema::hasColumn('events', 'status');
-        $hasStartCol = $hasEvents && Schema::hasColumn('events', 'start_date');
-
-        if ($hasEvents && $branchId) {
-            $baseQuery = DB::table('events');
-            if ($hasBranchCol) {
-                $baseQuery->where('branch_id', $branchId);
-            }
-
-            $eventStats['total'] = (clone $baseQuery)->count();
-
-            if ($hasStatusCol) {
-                $counts = (clone $baseQuery)
-                    ->select('status', DB::raw('COUNT(*) as total'))
-                    ->groupBy('status')
-                    ->pluck('total', 'status');
-
-                foreach (['draft', 'pending', 'approved', 'rejected'] as $status) {
-                    $eventStats[$status] = (int) ($counts[$status] ?? 0);
-                }
-
-                // Pending approvals list
-                $pendingApprovals = (clone $baseQuery)
-                    ->where('status', 'pending')
-                    ->orderByDesc('id')
-                    ->limit(15)
-                    ->get();
-            }
-
-            // Upcoming events
-            $upcomingQuery = clone $baseQuery;
-            if ($hasStartCol) {
-                $upcomingQuery->whereDate('start_date', '>=', now()->toDateString())
-                    ->orderBy('start_date');
-            } else {
-                $upcomingQuery->orderByDesc('id');
-            }
-            if ($hasStatusCol) {
-                $upcomingQuery->where('status', 'approved');
-            }
-            $upcomingEvents = $upcomingQuery->limit(10)->get();
-
-            // Recent branch reports / all branch events
-            $branchReports = (clone $baseQuery)->orderByDesc('id')->limit(15)->get();
-        }
-
-        // Registration & Attendance Statistics
         $registrationStats = [
             'total_registrations' => 0,
             'confirmed_registrations' => 0,
         ];
-
         $attendanceStats = [
             'total_attended' => 0,
             'attendance_rate' => 0,
         ];
 
-        $regTable = Schema::hasTable('event_registrations')
-            ? 'event_registrations'
-            : (Schema::hasTable('registrations') ? 'registrations' : null);
+        if ($branchId !== null) {
+            $events = Event::query()->where('branch_id', $branchId);
+            $eventStats['total'] = (clone $events)->count();
+            $eventStats['draft'] = (clone $events)->where('status', 'draft')->count();
+            $eventStats['pending'] = (clone $events)->where('approval_status', 'pending')->count();
+            $eventStats['approved'] = (clone $events)->where('approval_status', 'approved')->count();
+            $eventStats['rejected'] = (clone $events)->where('approval_status', 'rejected')->count();
 
-        if ($regTable && $hasEvents && $branchId) {
-            $regQuery = DB::table($regTable);
-            if ($hasBranchCol && Schema::hasColumn($regTable, 'event_id')) {
-                $regQuery->join('events', 'events.id', '=', "{$regTable}.event_id")
-                    ->where('events.branch_id', $branchId);
-            }
+            $pendingApprovals = (clone $events)
+                ->where('approval_status', 'pending')
+                ->whereHas('approvals', fn ($query) => $query->where('action', 'submitted'))
+                ->latest('created_at')
+                ->get()
+                ->filter(fn (Event $event): bool => $this->hasCurrentSubmission($event))
+                ->take(15)
+                ->values();
 
-            $registrationStats['total_registrations'] = (clone $regQuery)->count();
+            $upcomingEvents = (clone $events)
+                ->where('approval_status', 'approved')
+                ->whereIn('status', ['published', 'ongoing'])
+                ->where('start_datetime', '>=', now())
+                ->orderBy('start_datetime')
+                ->limit(10)
+                ->get();
 
-            if (Schema::hasColumn($regTable, 'status')) {
-                $registrationStats['confirmed_registrations'] = (clone $regQuery)
-                    ->where("{$regTable}.status", 'confirmed')
-                    ->count();
-            } else {
-                $registrationStats['confirmed_registrations'] = $registrationStats['total_registrations'];
-            }
+            $branchReports = (clone $events)->latest('created_at')->limit(15)->get();
 
-            if (Schema::hasColumn($regTable, 'attended')) {
-                $attendanceStats['total_attended'] = (clone $regQuery)
-                    ->where("{$regTable}.attended", 1)
-                    ->count();
-            } elseif (Schema::hasColumn($regTable, 'attendance_status')) {
-                $attendanceStats['total_attended'] = (clone $regQuery)
-                    ->where("{$regTable}.attendance_status", 'present')
-                    ->count();
-            }
+            $registrations = Registration::query()
+                ->whereHas('event', fn ($query) => $query->where('branch_id', $branchId));
+            $registrationStats['total_registrations'] = (clone $registrations)->count();
+            $registrationStats['confirmed_registrations'] = (clone $registrations)
+                ->where('status', 'confirmed')
+                ->count();
 
+            $attendanceStats['total_attended'] = Attendance::query()
+                ->whereHas('ticket.registration.event', fn ($query) => $query->where('branch_id', $branchId))
+                ->count();
             if ($registrationStats['total_registrations'] > 0) {
                 $attendanceStats['attendance_rate'] = round(
                     ($attendanceStats['total_attended'] / $registrationStats['total_registrations']) * 100,
@@ -143,9 +93,9 @@ class BranchDashboardController extends Controller
         }
 
         return view('branch.dashboard', [
-            'roleType' => $roleSlug,
+            'roleType' => $user->roles()->value('slug') ?? 'public',
             'isKetua' => $isKetua,
-            'branch' => $branchMember,
+            'branch' => $branch,
             'eventStats' => $eventStats,
             'registrationStats' => $registrationStats,
             'attendanceStats' => $attendanceStats,
@@ -155,42 +105,126 @@ class BranchDashboardController extends Controller
         ]);
     }
 
-    public function approveEvent(int $id)
+    public function submitEvent(Request $request, int $id): RedirectResponse
     {
-        $this->authorizeKetua();
+        $user = $request->user();
+        abort_unless($user->hasRole('iprmsa_branch_staff'), 403, 'Only IPRMSA branch staff can submit events.');
 
-        if (Schema::hasTable('events') && Schema::hasColumn('events', 'status')) {
-            DB::table('events')->where('id', $id)->update([
-                'status' => 'approved',
-                'updated_at' => now(),
+        DB::transaction(function () use ($user, $id): void {
+            $event = Event::query()
+                ->whereHas('branch', fn ($query) => $query
+                    ->where('is_active', true)
+                    ->whereHas('branchMembers', fn ($membership) => $membership->where('user_id', $user->id)))
+                ->whereKey($id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $latestApproval = $event->approvals()->orderByDesc('id')->first();
+            $isInitialSubmission = $event->approval_status === 'pending' && $latestApproval === null;
+            $isRevisionResubmission = $event->approval_status === 'revision_requested'
+                && $latestApproval?->action === 'revision_requested';
+
+            if ($event->status !== 'draft' || (! $isInitialSubmission && ! $isRevisionResubmission)) {
+                throw new ConflictHttpException('Only a new draft or a draft awaiting revisions can be submitted.');
+            }
+
+            $event->update(['approval_status' => 'pending']);
+            $event->approvals()->create([
+                'reviewed_by' => $user->id,
+                'action' => 'submitted',
+                'remarks' => null,
             ]);
-        }
+        });
+
+        return back()->with('status', 'Event submitted for branch head review.');
+    }
+
+    public function approveEvent(Request $request, int $id): RedirectResponse
+    {
+        $this->reviewEvent($request, $id, 'approved', null);
 
         return back()->with('status', 'Event approved successfully.');
     }
 
-    public function rejectEvent(int $id)
+    public function rejectEvent(Request $request, int $id): RedirectResponse
     {
-        $this->authorizeKetua();
+        $this->authorizeBranchHead($request);
 
-        if (Schema::hasTable('events') && Schema::hasColumn('events', 'status')) {
-            DB::table('events')->where('id', $id)->update([
-                'status' => 'rejected',
-                'updated_at' => now(),
-            ]);
-        }
+        $validated = $request->validate([
+            'remarks' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $this->reviewEvent($request, $id, 'rejected', trim($validated['remarks']));
 
         return back()->with('status', 'Event rejected successfully.');
     }
 
-    private function authorizeKetua(): void
+    public function requestRevision(Request $request, int $id): RedirectResponse
     {
-        $user = auth()->user();
-        $roleSlug = DB::table('user_roles')
-            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('user_roles.user_id', $user->id)
-            ->value('roles.slug');
+        $this->authorizeBranchHead($request);
+        $validated = $request->validate([
+            'remarks' => ['required', 'string', 'max:2000'],
+        ]);
 
-        abort_if($roleSlug !== 'iprmsa_ketua_staff', 403, 'Only IPRMSA Ketua Staff can approve or reject events.');
+        $this->reviewEvent($request, $id, 'revision_requested', trim($validated['remarks']));
+
+        return back()->with('status', 'Revision requested from the branch staff.');
+    }
+
+    private function reviewEvent(Request $request, int $id, string $action, ?string $remarks): void
+    {
+        $user = $request->user();
+
+        $this->authorizeBranchHead($request);
+
+        DB::transaction(function () use ($user, $id, $action, $remarks): void {
+            $event = Event::query()
+                ->whereHas('branch', fn ($branchQuery) => $branchQuery
+                    ->where('is_active', true)
+                    ->whereHas('branchMembers', fn ($membershipQuery) => $membershipQuery
+                        ->where('user_id', $user->id)
+                        ->where('is_lead', true)))
+                ->whereKey($id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($event->approval_status !== 'pending' || $event->status !== 'draft' || ! $this->hasCurrentSubmission($event)) {
+                throw new ConflictHttpException('Only a currently submitted draft can be reviewed.');
+            }
+
+            $event->update([
+                'approval_status' => $action,
+                'status' => $action === 'approved' ? 'published' : 'draft',
+                'approved_by' => $action === 'approved' ? $user->id : null,
+                'approved_at' => $action === 'approved' ? now() : null,
+            ]);
+
+            EventApproval::query()->create([
+                'event_id' => $event->id,
+                'reviewed_by' => $user->id,
+                'action' => $action,
+                'remarks' => $remarks,
+            ]);
+        });
+    }
+
+    private function hasCurrentSubmission(Event $event): bool
+    {
+        $submission = $event->approvals()->with('reviewer')->orderByDesc('id')->first();
+
+        return $submission?->action === 'submitted'
+            && $submission->reviewer?->hasRole('iprmsa_branch_staff') === true
+            && $submission->reviewer->branchMemberships()
+                ->where('branch_id', $event->branch_id)
+                ->exists();
+    }
+
+    private function authorizeBranchHead(Request $request): void
+    {
+        abort_unless(
+            $request->user()->hasRole('iprmsa_ketua_staff'),
+            403,
+            'Only IPRMSA branch heads can approve or reject events.'
+        );
     }
 }

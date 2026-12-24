@@ -32,6 +32,12 @@ class StaffLoginController extends Controller
                 ->withErrors(['email' => 'Invalid email or password.']);
         }
 
+        if (! $user->is_active) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'Your account is inactive. Please contact the administrator.']);
+        }
+
         // 2. Allow password login only for System Admin & IPRMSA Branch roles
         if (! $user->hasRole(['system_admin', 'iprmsa_ketua_staff', 'iprmsa_branch_staff'])) {
             return back()
