@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\StaffLoginController;
 use App\Http\Controllers\Branch\BranchDashboardController;
 use App\Http\Controllers\Branch\EventSubmissionController;
 use App\Http\Controllers\EventImageController;
+use App\Http\Controllers\EventRegistrationController;
 use App\Http\Controllers\Management\EventManagementController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\StudentStaffDashboardController;
@@ -20,6 +21,10 @@ Route::get('/events', [PublicEventController::class, 'index'])->name('events.ind
 Route::get('/events/{id}', [PublicEventController::class, 'show'])
     ->whereNumber('id')
     ->name('events.show');
+
+Route::post('/events/{id}/registrations', [EventRegistrationController::class, 'store'])
+    ->whereNumber('id')
+    ->name('events.registrations.store');
 
 Route::get('/event-images/{eventImage}', [EventImageController::class, 'show'])
     ->whereNumber('eventImage')
@@ -49,6 +54,9 @@ Route::middleware(['auth', 'role:system_admin'])
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])
             ->name('dashboard');
         Route::get('/events', [EventManagementController::class, 'adminIndex'])->name('events.index');
+        Route::get('/events/{id}/registrations', [EventRegistrationController::class, 'adminIndex'])
+            ->whereNumber('id')
+            ->name('events.registrations.index');
         Route::get('/events/{id}', [EventManagementController::class, 'adminShow'])->whereNumber('id')->name('events.show');
         Route::post('/settings', [AdminDashboardController::class, 'updateSettings'])->name('settings.update');
     });
@@ -60,6 +68,9 @@ Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff', 'branc
     ->group(function () {
         Route::get('/dashboard', [BranchDashboardController::class, 'index'])->name('dashboard');
         Route::get('/events', [EventManagementController::class, 'branchIndex'])->name('events.index');
+        Route::get('/events/{id}/registrations', [EventRegistrationController::class, 'branchIndex'])
+            ->whereNumber('id')
+            ->name('events.registrations.index');
         Route::get('/events/create', [EventSubmissionController::class, 'create'])->name('events.create');
         Route::get('/events/{id}', [EventManagementController::class, 'branchShow'])->whereNumber('id')->name('events.show');
         Route::get('/events/{id}/edit', [EventSubmissionController::class, 'edit'])->whereNumber('id')->name('events.edit');
@@ -76,5 +87,15 @@ Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff', 'branc
 Route::middleware(['auth', 'role:uitm_student,uitm_staff'])
     ->group(function () {
         Route::get('/dashboard', [StudentStaffDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/my/registrations', [EventRegistrationController::class, 'index'])->name('registrations.index');
+        Route::get('/my/registrations/{registration}/edit', [EventRegistrationController::class, 'edit'])
+            ->whereNumber('registration')
+            ->name('registrations.edit');
+        Route::put('/my/registrations/{registration}', [EventRegistrationController::class, 'update'])
+            ->whereNumber('registration')
+            ->name('registrations.update');
+        Route::post('/my/registrations/{registration}/cancel', [EventRegistrationController::class, 'cancel'])
+            ->whereNumber('registration')
+            ->name('registrations.cancel');
         Route::post('/events/{event}/save', [StudentStaffDashboardController::class, 'toggleSave'])->name('events.save');
     });

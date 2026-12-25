@@ -139,15 +139,20 @@
     </section>
 
     <section class="card p-3 p-lg-4 mb-4" aria-labelledby="eventActivityHeading">
-        <h2 id="eventActivityHeading" class="h4">Participant activity</h2>
-        <dl class="row mb-0">
-            <dt class="col-sm-6">Registrations</dt>
-            <dd class="col-sm-6">{{ $event->registrations_count }}</dd>
-            <dt class="col-sm-6">Confirmed registrations</dt>
-            <dd class="col-sm-6">{{ $event->confirmed_registrations_count }}</dd>
-            <dt class="col-sm-6">Attendance records</dt>
-            <dd class="col-sm-6">{{ $event->attendance_count }}</dd>
-        </dl>
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+                <h2 id="eventActivityHeading" class="h4">Participant activity</h2>
+                <dl class="row mb-0">
+                    <dt class="col-sm-6">Registrations</dt>
+                    <dd class="col-sm-6">{{ $event->registrations_count }}</dd>
+                    <dt class="col-sm-6">Confirmed registrations</dt>
+                    <dd class="col-sm-6">{{ $event->confirmed_registrations_count }}</dd>
+                    <dt class="col-sm-6">Attendance records</dt>
+                    <dd class="col-sm-6">{{ $event->attendance_count }}</dd>
+                </dl>
+            </div>
+            <a class="btn btn-outline-dark" href="{{ $isGlobalAdmin ? route('admin.events.registrations.index', $event) : route('branch.events.registrations.index', $event) }}">Manage Registrations</a>
+        </div>
     </section>
 
     <section class="card p-3 p-lg-4 mb-4" aria-labelledby="eventHistoryHeading">

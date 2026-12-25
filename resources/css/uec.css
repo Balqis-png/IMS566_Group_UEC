@@ -1586,6 +1586,144 @@ body {
     white-space: pre-line;
 }
 
+.uec-event-registration-panel {
+    margin: 1.2rem 0;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--uec-border);
+    color: var(--uec-text);
+}
+
+.uec-event-registration-panel h2 {
+    color: var(--uec-text);
+}
+
+.uec-event-registration-panel .form-control {
+    color: var(--uec-text);
+    background-color: var(--uec-card);
+    border-color: var(--uec-border);
+}
+
+.uec-event-registration-panel .form-text {
+    color: var(--uec-muted);
+}
+
+[data-theme="dark"] .uec-event-registration-panel .form-control {
+    color-scheme: dark;
+}
+
+[data-theme="dark"] .uec-event-registration-panel .invalid-feedback {
+    color: #FF828A;
+}
+
+.uec-registration-page .uec-registration-secondary {
+    color: var(--uec-muted);
+}
+
+.uec-registration-page .uec-registration-event-link {
+    color: var(--uec-text);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: var(--uec-accent);
+    text-underline-offset: 0.18em;
+}
+
+.uec-registration-page .uec-registration-event-link:hover {
+    color: var(--uec-primary);
+    text-decoration-thickness: 2px;
+}
+
+[data-theme="dark"] .uec-registration-page .uec-registration-event-link:hover {
+    color: var(--uec-accent);
+}
+
+.uec-registration-page .btn-uec-registration-primary,
+.uec-registration-page .btn-uec-registration-secondary,
+.uec-registration-page .btn-uec-registration-danger,
+.uec-event-registration-panel .btn-uec-registration-secondary {
+    min-height: 2.4rem;
+    border: 2px solid transparent;
+    font-weight: 700;
+}
+
+.uec-registration-page .btn-uec-registration-primary {
+    border-color: var(--uec-accent);
+    background-color: var(--uec-accent);
+    color: var(--uec-primary);
+}
+
+.uec-registration-page .btn-uec-registration-primary:hover {
+    border-color: var(--uec-accent-hover);
+    background-color: var(--uec-accent-hover);
+    color: var(--uec-primary);
+}
+
+.uec-registration-page .btn-uec-registration-secondary,
+.uec-event-registration-panel .btn-uec-registration-secondary {
+    border-color: var(--uec-primary);
+    background-color: transparent;
+    color: var(--uec-primary);
+}
+
+.uec-registration-page .btn-uec-registration-secondary:hover,
+.uec-event-registration-panel .btn-uec-registration-secondary:hover {
+    border-color: var(--uec-primary);
+    background-color: var(--uec-primary);
+    color: #FFFFFF;
+}
+
+.uec-registration-page .btn-uec-registration-danger {
+    border-color: #B42318;
+    background-color: #B42318;
+    color: #FFFFFF;
+}
+
+.uec-registration-page .btn-uec-registration-danger:hover {
+    border-color: #912018;
+    background-color: #912018;
+    color: #FFFFFF;
+}
+
+[data-theme="dark"] .uec-registration-page .btn-uec-registration-secondary,
+[data-theme="dark"] .uec-event-registration-panel .btn-uec-registration-secondary {
+    border-color: #D4D4D8;
+    color: #FAFAFA;
+}
+
+[data-theme="dark"] .uec-registration-page .btn-uec-registration-secondary:hover,
+[data-theme="dark"] .uec-event-registration-panel .btn-uec-registration-secondary:hover {
+    border-color: #FAFAFA;
+    background-color: #FAFAFA;
+    color: #18181B;
+}
+
+[data-theme="dark"] .uec-registration-page .btn-uec-registration-danger {
+    border-color: #FF6B6B;
+    background-color: #FF6B6B;
+    color: #18181B;
+}
+
+[data-theme="dark"] .uec-registration-page .btn-uec-registration-danger:hover {
+    border-color: #FF8585;
+    background-color: #FF8585;
+    color: #18181B;
+}
+
+.uec-registration-page .btn-uec-registration-primary:focus-visible,
+.uec-registration-page .btn-uec-registration-secondary:focus-visible,
+.uec-registration-page .btn-uec-registration-danger:focus-visible,
+.uec-event-registration-panel .btn-uec-registration-secondary:focus-visible {
+    outline: 2px solid var(--uec-primary);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px rgba(196, 240, 68, 0.65);
+}
+
+[data-theme="dark"] .uec-registration-page .btn-uec-registration-primary:focus-visible,
+[data-theme="dark"] .uec-registration-page .btn-uec-registration-secondary:focus-visible,
+[data-theme="dark"] .uec-registration-page .btn-uec-registration-danger:focus-visible,
+[data-theme="dark"] .uec-event-registration-panel .btn-uec-registration-secondary:focus-visible {
+    outline-color: var(--uec-accent);
+}
+
 @media (max-width: 991.98px) {
     .uec-event-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

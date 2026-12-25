@@ -13,6 +13,7 @@
     @php
         $dashboardRoute = null;
         $eventManagementRoute = null;
+        $myRegistrationsRoute = null;
         $accountRole = null;
         $avatarUrl = null;
         $accountInitials = '';
@@ -37,6 +38,18 @@
                 $accountRole = $authenticatedUser->hasRole('uitm_staff') ? 'UiTM Staff' : 'UiTM Student';
             } else {
                 $accountRole = 'Authenticated User';
+            }
+
+            $participantDomain = \Illuminate\Support\Str::afterLast(\Illuminate\Support\Str::lower($authenticatedUser->email), '@');
+            $hasManagementRole = $authenticatedUser->hasRole(['system_admin', 'iprmsa_branch_staff', 'iprmsa_ketua_staff']);
+            $hasMatchingParticipantRole = ($participantDomain === 'student.uitm.edu.my' && $authenticatedUser->hasRole('uitm_student'))
+                || ($participantDomain === 'staff.uitm.edu.my' && $authenticatedUser->hasRole('uitm_staff'));
+
+            if ($authenticatedUser->is_active
+                && $authenticatedUser->email_verified_at !== null
+                && ! $hasManagementRole
+                && $hasMatchingParticipantRole) {
+                $myRegistrationsRoute = route('registrations.index');
             }
 
             $avatarPath = $authenticatedUser->avatar_path;
@@ -176,6 +189,9 @@
             @auth
                 @if ($dashboardRoute)
                     <a href="{{ $dashboardRoute }}" class="uec-nav-link" aria-label="Open your authorized dashboard">Dashboard</a>
+                @endif
+                @if ($myRegistrationsRoute)
+                    <a href="{{ $myRegistrationsRoute }}" class="uec-nav-link {{ request()->routeIs('registrations.*') ? 'active' : '' }}" @if (request()->routeIs('registrations.*')) aria-current="page" @endif>My Registrations</a>
                 @endif
                 @if ($eventManagementRoute)
                     <a href="{{ $eventManagementRoute }}" class="uec-nav-link {{ request()->routeIs('branch.events.index', 'admin.events.index') ? 'active' : '' }}" @if (request()->routeIs('branch.events.index', 'admin.events.index')) aria-current="page" @endif>Event Management</a>

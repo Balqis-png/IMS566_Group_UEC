@@ -9,6 +9,7 @@ use App\Models\EventImage;
 use App\Models\State;
 use App\Models\User;
 use App\Services\EventDiscoveryService;
+use App\Services\EventRegistrationService;
 use App\Services\EventTimezoneService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -231,15 +232,25 @@ class PublicEventController extends Controller
         return $activeFilters;
     }
 
-    public function show(Request $request, EventDiscoveryService $discovery, EventTimezoneService $timezones, string $id): View
-    {
+    public function show(
+        Request $request,
+        EventDiscoveryService $discovery,
+        EventRegistrationService $registrations,
+        EventTimezoneService $timezones,
+        string $id
+    ): View {
         $event = $this->eventCards($discovery, $request->user())
             ->whereKey($id)
             ->firstOrFail();
 
         $this->prepareEventCards(collect([$event]));
+        $registrationAvailability = $registrations->availability($event, $request->user());
 
-        return view('public.events.show', ['event' => $event, 'eventTimezone' => $timezones]);
+        return view('public.events.show', [
+            'event' => $event,
+            'eventTimezone' => $timezones,
+            'registrationAvailability' => $registrationAvailability,
+        ]);
     }
 
     /**
