@@ -5,9 +5,11 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\StaffLoginController;
 use App\Http\Controllers\Branch\BranchDashboardController;
 use App\Http\Controllers\Branch\EventSubmissionController;
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\EventAttendanceController;
 use App\Http\Controllers\EventImageController;
 use App\Http\Controllers\EventRegistrationController;
+use App\Http\Controllers\GoogleCalendarConnectionController;
 use App\Http\Controllers\Management\EventManagementController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\StudentStaffDashboardController;
@@ -23,6 +25,12 @@ Route::get('/events', [PublicEventController::class, 'index'])->name('events.ind
 Route::get('/events/{id}', [PublicEventController::class, 'show'])
     ->whereNumber('id')
     ->name('events.show');
+
+Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar.index');
+Route::get('/calendar/events', [CalendarController::class, 'events'])->name('calendar.events');
+Route::get('/calendar/events/{id}.ics', [CalendarController::class, 'exportIcs'])
+    ->whereNumber('id')
+    ->name('calendar.events.ics');
 
 Route::post('/events/{id}/registrations', [EventRegistrationController::class, 'store'])
     ->whereNumber('id')
@@ -108,6 +116,13 @@ Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff', 'branc
 // Student & Staff dashboard (Google OAuth UiTM accounts)
 Route::middleware(['auth', 'role:uitm_student,uitm_staff'])
     ->group(function () {
+        Route::get('/calendar/google/connect', [GoogleCalendarConnectionController::class, 'redirect'])->name('calendar.google.redirect');
+        Route::get('/calendar/google/callback', [GoogleCalendarConnectionController::class, 'callback'])->name('calendar.google.callback');
+        Route::post('/calendar/google/disconnect', [GoogleCalendarConnectionController::class, 'disconnect'])->name('calendar.google.disconnect');
+        Route::post('/calendar/google/events/{id}/sync', [GoogleCalendarConnectionController::class, 'sync'])
+            ->whereNumber('id')
+            ->middleware('throttle:30,1')
+            ->name('calendar.google.sync');
         Route::get('/dashboard', [StudentStaffDashboardController::class, 'index'])->name('dashboard');
         Route::get('/my/registrations', [EventRegistrationController::class, 'index'])->name('registrations.index');
         Route::get('/my/registrations/{registration}/edit', [EventRegistrationController::class, 'edit'])

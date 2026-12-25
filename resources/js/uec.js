@@ -514,4 +514,126 @@ document.addEventListener('DOMContentLoaded', () => {
             firstElement.focus();
         }
     });
+
+    const calendarRoot = document.querySelector('[data-uec-calendar]');
+
+    if (calendarRoot instanceof HTMLElement) {
+        const calendarElement = calendarRoot.querySelector('#uec-interactive-calendar');
+        const calendarStatus = calendarRoot.querySelector('[data-calendar-status]');
+        const dialog = calendarRoot.querySelector('[data-calendar-dialog]');
+        const filters = Array.from(calendarRoot.querySelectorAll('[data-calendar-filter]'));
+        const syncForm = calendarRoot.querySelector('[data-calendar-sync-form]');
+
+        if (calendarElement instanceof HTMLElement && dialog instanceof HTMLDialogElement && window.FullCalendar?.Calendar) {
+            const fullCalendar = new window.FullCalendar.Calendar(calendarElement, {
+                timeZone: 'UTC',
+                initialDate: calendarRoot.dataset.now,
+                initialView: window.matchMedia('(max-width: 575px)').matches ? 'listMonth' : 'dayGridMonth',
+                height: 'auto',
+                nowIndicator: true,
+                navLinks: true,
+                dayMaxEvents: true,
+                headerToolbar: {
+                    left: 'prev,next today',
+                    center: 'title',
+                    right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth',
+                },
+                events: (fetchInfo, successCallback, failureCallback) => {
+                    const query = new URLSearchParams({ start: fetchInfo.startStr, end: fetchInfo.endStr });
+                    filters.forEach((filter) => {
+                        if (filter instanceof HTMLSelectElement && filter.value) {
+                            query.set(filter.dataset.calendarFilter, filter.value);
+                        }
+                    });
+
+                    if (calendarStatus instanceof HTMLElement) {
+                        calendarStatus.textContent = 'Loading calendar events.';
+                    }
+
+                    fetch(`${calendarRoot.dataset.eventsUrl}?${query.toString()}`, {
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+                        headers: { Accept: 'application/json' },
+                    })
+                        .then(async (response) => {
+                            if (!response.ok) {
+                                throw new Error('Calendar events could not be loaded.');
+                            }
+
+                            return response.json();
+                        })
+                        .then((events) => {
+                            successCallback(events);
+                            if (calendarStatus instanceof HTMLElement) {
+                                calendarStatus.textContent = events.length ? `${events.length} events loaded.` : 'No events are available in this date range.';
+                            }
+                        })
+                        .catch(() => {
+                            failureCallback();
+                            if (calendarStatus instanceof HTMLElement) {
+                                calendarStatus.textContent = 'Calendar events could not be loaded. Please try again.';
+                            }
+                        });
+                },
+                eventClick: (info) => {
+                    info.jsEvent.preventDefault();
+                    const event = info.event;
+                    const details = event.extendedProps;
+                    const setText = (selector, value) => {
+                        const element = dialog.querySelector(selector);
+                        if (element) {
+                            element.textContent = value || 'Not provided';
+                        }
+                    };
+
+                    setText('[data-calendar-title]', event.title);
+                    setText('[data-calendar-when]', `${details.startLabel} – ${details.endLabel}`);
+                    setText('[data-calendar-venue]', details.venue);
+                    setText('[data-calendar-state]', `${details.stateName} (${details.stateCode})`);
+                    setText('[data-calendar-category]', details.category);
+                    setText('[data-calendar-visibility]', details.visibility);
+
+                    const viewLink = dialog.querySelector('[data-calendar-view]');
+                    const googleLink = dialog.querySelector('[data-calendar-google-target]');
+                    const icsLink = dialog.querySelector('[data-calendar-ics]');
+
+                    if (viewLink instanceof HTMLAnchorElement) {
+                        viewLink.href = details.viewUrl;
+                    }
+                    if (googleLink instanceof HTMLAnchorElement) {
+                        googleLink.href = details.googleCalendarUrl;
+                    }
+                    if (icsLink instanceof HTMLAnchorElement) {
+                        icsLink.href = details.icsUrl;
+                    }
+                    if (syncForm instanceof HTMLFormElement) {
+                        syncForm.hidden = !details.syncUrl;
+                        syncForm.action = details.syncUrl || '#';
+                    }
+
+                    dialog.showModal();
+                },
+            });
+
+            fullCalendar.render();
+
+            filters.forEach((filter) => filter.addEventListener('change', () => fullCalendar.refetchEvents()));
+            calendarRoot.querySelector('[data-calendar-reset]')?.addEventListener('click', () => {
+                filters.forEach((filter) => {
+                    if (filter instanceof HTMLSelectElement) {
+                        filter.value = '';
+                    }
+                });
+                fullCalendar.refetchEvents();
+            });
+            dialog.querySelector('[data-calendar-close]')?.addEventListener('click', () => dialog.close());
+            dialog.addEventListener('click', (event) => {
+                if (event.target === dialog) {
+                    dialog.close();
+                }
+            });
+        } else if (calendarStatus instanceof HTMLElement) {
+            calendarStatus.textContent = 'The calendar could not be started in this browser.';
+        }
+    }
 });

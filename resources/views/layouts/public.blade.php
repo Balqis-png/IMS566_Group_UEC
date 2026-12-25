@@ -185,6 +185,7 @@
         <nav class="flex-grow-1" aria-label="Main links">
             <a href="{{ url('/') }}" class="uec-nav-link {{ request()->is('/') ? 'active' : '' }}" @if (request()->is('/')) aria-current="page" @endif>Home</a>
             <a href="{{ url('/events') }}" class="uec-nav-link {{ request()->is('events*') ? 'active' : '' }}" @if (request()->is('events*')) aria-current="page" @endif>Explore Events</a>
+            <a href="{{ route('calendar.index') }}" class="uec-nav-link {{ request()->routeIs('calendar.*') ? 'active' : '' }}" @if (request()->routeIs('calendar.*')) aria-current="page" @endif>Calendar</a>
 
             @auth
                 @if ($dashboardRoute)
@@ -244,6 +245,7 @@
             <div class="d-flex gap-3">
                 <a href="{{ url('/') }}" class="text-decoration-none small uec-muted">Home</a>
                 <a href="{{ url('/events') }}" class="text-decoration-none small uec-muted">Explore Events</a>
+                <a href="{{ route('calendar.index') }}" class="text-decoration-none small uec-muted">Calendar</a>
             </div>
         </div>
     </footer>

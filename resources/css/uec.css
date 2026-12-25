@@ -52,6 +52,216 @@ body {
     outline-color: var(--uec-accent);
 }
 
+.uec-calendar-page {
+    max-width: 1180px;
+}
+
+.uec-calendar-heading {
+    margin-bottom: 1.5rem;
+}
+
+.uec-calendar-heading h1 {
+    margin-bottom: 0.45rem;
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+}
+
+.uec-calendar-heading > p:last-child,
+.uec-calendar-connect p,
+.uec-calendar-dialog-note {
+    color: var(--uec-muted);
+}
+
+.uec-calendar-connect,
+.uec-calendar-shell {
+    padding: 1.25rem;
+    border: 1px solid var(--uec-border);
+    border-radius: 1rem;
+    background: var(--uec-card);
+}
+
+.uec-calendar-connect {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.uec-calendar-connect h2 {
+    margin-bottom: 0.3rem;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.uec-calendar-connect p {
+    margin-bottom: 0;
+    font-size: 0.9rem;
+}
+
+.uec-calendar-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 0.8rem;
+    margin: 1rem 0;
+}
+
+.uec-calendar-filters label {
+    display: grid;
+    gap: 0.35rem;
+    color: var(--uec-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.uec-calendar-filters select {
+    min-height: 44px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--uec-border);
+    border-radius: 0.65rem;
+    background-color: var(--uec-card);
+    color: var(--uec-text);
+}
+
+.uec-calendar-shell {
+    overflow-x: auto;
+}
+
+.uec-calendar-shell .fc {
+    min-width: 620px;
+    color: var(--uec-text);
+    --fc-border-color: var(--uec-border);
+    --fc-page-bg-color: var(--uec-card);
+    --fc-neutral-bg-color: var(--uec-bg);
+    --fc-list-event-hover-bg-color: var(--uec-bg);
+    --fc-today-bg-color: rgba(196, 240, 68, 0.16);
+}
+
+.uec-calendar-shell .fc .fc-button-primary {
+    border-color: var(--uec-primary);
+    background: var(--uec-primary);
+    color: #FFFFFF;
+}
+
+.uec-calendar-shell .fc .fc-button-primary:hover,
+.uec-calendar-shell .fc .fc-button-primary:focus {
+    border-color: #000000;
+    background: #000000;
+}
+
+.uec-calendar-shell .fc .fc-button-primary:focus-visible {
+    outline: 2px solid var(--uec-accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(196, 240, 68, 0.35);
+}
+
+.uec-calendar-dialog {
+    width: min(620px, calc(100vw - 2rem));
+    max-height: min(85vh, 760px);
+    padding: 1.3rem;
+    border: 1px solid var(--uec-border);
+    border-radius: 1rem;
+    background: var(--uec-card);
+    color: var(--uec-text);
+}
+
+.uec-calendar-dialog::backdrop {
+    background: var(--uec-overlay);
+}
+
+.uec-calendar-dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.uec-calendar-dialog-header h2 {
+    margin: 0;
+    font-size: 1.3rem;
+    font-weight: 750;
+}
+
+.uec-calendar-event-meta {
+    display: grid;
+    gap: 0.7rem;
+    margin: 1.2rem 0;
+}
+
+.uec-calendar-event-meta div {
+    display: grid;
+    grid-template-columns: minmax(5rem, 0.3fr) 1fr;
+    gap: 0.7rem;
+}
+
+.uec-calendar-event-meta dt {
+    color: var(--uec-muted);
+    font-weight: 600;
+}
+
+.uec-calendar-event-meta dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.uec-calendar-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.uec-calendar-dialog-actions form[hidden] {
+    display: none;
+}
+
+.uec-calendar-dialog-note {
+    margin: 1rem 0 0;
+    font-size: 0.85rem;
+}
+
+[data-theme="dark"] .uec-calendar-shell .fc .fc-button-primary {
+    border-color: var(--uec-accent);
+    background: var(--uec-accent);
+    color: var(--uec-primary);
+}
+
+@media (max-width: 767.98px) {
+    .uec-calendar-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .uec-calendar-connect {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .uec-calendar-connect .btn {
+        width: 100%;
+    }
+
+    .uec-calendar-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .uec-calendar-shell,
+    .uec-calendar-dialog {
+        padding: 0.8rem;
+    }
+
+    .uec-calendar-shell .fc {
+        min-width: 560px;
+    }
+
+    .uec-calendar-dialog-actions > *,
+    .uec-calendar-dialog-actions .btn {
+        width: 100%;
+    }
+}
+
 .uec-navbar {
     position: relative;
     z-index: 1030;

@@ -145,7 +145,7 @@
                 <h2 id="calendar-preview-heading">Calendar Preview</h2>
                 <p>A quick look at events happening this month.</p>
             </div>
-            <a class="uec-section-link" href="{{ route('events.index') }}">Browse event dates <span aria-hidden="true">→</span></a>
+            <a class="uec-section-link" href="{{ route('calendar.index') }}">Open the calendar <span aria-hidden="true">→</span></a>
         </div>
 
         @if ($calendarPreviewEvents->isNotEmpty())

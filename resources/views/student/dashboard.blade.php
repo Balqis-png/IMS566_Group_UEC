@@ -2,10 +2,6 @@
 
 @section('title', 'Student and Staff Dashboard – UEC')
 
-@push('styles')
-    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
-@endpush
-
 @section('content')
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -191,7 +187,9 @@
         {{-- 6. Calendar --}}
         <div class="tab-pane fade" id="tab-calendar">
             <div class="card p-3">
-                <div id="uecCalendar"></div>
+                <h2 class="h5">Explore the UEC calendar</h2>
+                <p class="text-muted">Browse eligible events by date, state and category.</p>
+                <a class="btn btn-uec-accent align-self-start" href="{{ route('calendar.index') }}">Open Calendar</a>
             </div>
         </div>
     </div>
@@ -199,7 +197,6 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script>
     const barCtx = document.getElementById('activityBarChart');
     if (barCtx) {
@@ -231,21 +228,6 @@
         });
     }
 
-    let calendarRendered = false;
-    const calTabBtn = document.getElementById('calendar-tab-btn');
-    if (calTabBtn) {
-        calTabBtn.addEventListener('shown.bs.tab', () => {
-            if (calendarRendered) return;
-            calendarRendered = true;
-            const calendar = new FullCalendar.Calendar(document.getElementById('uecCalendar'), {
-                initialView: 'dayGridMonth',
-                timeZone: 'local',
-                height: 520,
-                events: @json($calendarEvents)
-            });
-            calendar.render();
-        });
-    }
 </script>
 @endpush
 @endsection

@@ -155,7 +155,7 @@ class EventTimezoneTest extends TestCase
             ->assertDontSee('Past UTC Boundary Event');
     }
 
-    public function test_student_calendar_payload_is_an_explicit_utc_instant_and_calendar_timezone_is_explicit(): void
+    public function test_student_dashboard_calendar_tab_links_to_the_central_myt_calendar(): void
     {
         $this->travelTo(CarbonImmutable::parse('2027-02-14 23:00:00', 'UTC'));
         $user = User::factory()->create([
@@ -188,8 +188,8 @@ class EventTimezoneTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertViewHas('calendarEvents', fn ($events): bool => $events->first()['start'] === '2027-02-15T01:00:00+00:00')
             ->assertSee('15 Feb 2027, 09:00 AM')
-            ->assertSee("timeZone: 'local'", false);
+            ->assertSee(route('calendar.index'), false)
+            ->assertSee('Open Calendar');
     }
 }

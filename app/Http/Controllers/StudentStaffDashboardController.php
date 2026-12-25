@@ -86,12 +86,6 @@ class StudentStaffDashboardController extends Controller
                 'location' => $bookmark->event->venue,
             ]);
 
-        $calendarEvents = $registeredEvents->map(fn (object $event): array => [
-            'title' => $event->title,
-            'start' => $timezones->toUtcIso8601($event->start_at),
-            'location' => $event->location,
-        ])->values();
-
         $currentMalaysiaTime = $timezones->nowMalaysiaTime();
         $months = collect(range(5, 0))->map(fn (int $monthsAgo): string => $currentMalaysiaTime->subMonths($monthsAgo)->format('Y-m'));
         $monthLabels = $months->map(fn (string $yearMonth): string => Carbon::createFromFormat('Y-m', $yearMonth)->format('M Y'))->values();
@@ -113,7 +107,6 @@ class StudentStaffDashboardController extends Controller
             'qrTickets' => $qrTickets,
             'attendanceHistory' => $attendanceHistory,
             'savedEvents' => $savedEvents,
-            'calendarEvents' => $calendarEvents,
             'chartStats' => $chartStats,
             'eventTimezone' => $timezones,
         ]);
