@@ -13,6 +13,7 @@
     @php
         $dashboardRoute = null;
         $eventManagementRoute = null;
+        $reportsRoute = null;
         $myRegistrationsRoute = null;
         $accountRole = null;
         $avatarUrl = null;
@@ -24,14 +25,17 @@
             if ($authenticatedUser->hasRole('system_admin')) {
                 $dashboardRoute = route('admin.dashboard');
                 $eventManagementRoute = route('admin.events.index');
+                $reportsRoute = route('admin.reports.index');
                 $accountRole = 'System Admin';
             } elseif ($authenticatedUser->hasRole('iprmsa_ketua_staff')) {
                 $dashboardRoute = route('branch.dashboard');
                 $eventManagementRoute = route('branch.events.index');
+                $reportsRoute = route('branch.reports.index');
                 $accountRole = 'IPRMSA Ketua Staff';
             } elseif ($authenticatedUser->hasRole('iprmsa_branch_staff')) {
                 $dashboardRoute = route('branch.dashboard');
                 $eventManagementRoute = route('branch.events.index');
+                $reportsRoute = route('branch.reports.index');
                 $accountRole = 'IPRMSA Staff';
             } elseif ($authenticatedUser->hasRole(['uitm_student', 'uitm_staff'])) {
                 $dashboardRoute = route('dashboard');
@@ -196,6 +200,9 @@
                 @endif
                 @if ($eventManagementRoute)
                     <a href="{{ $eventManagementRoute }}" class="uec-nav-link {{ request()->routeIs('branch.events.index', 'admin.events.index') ? 'active' : '' }}" @if (request()->routeIs('branch.events.index', 'admin.events.index')) aria-current="page" @endif>Event Management</a>
+                @endif
+                @if ($reportsRoute)
+                    <a href="{{ $reportsRoute }}" class="uec-nav-link {{ request()->routeIs('branch.reports.*', 'admin.reports.*') ? 'active' : '' }}" @if (request()->routeIs('branch.reports.*', 'admin.reports.*')) aria-current="page" @endif>Reports &amp; Analytics</a>
                 @endif
             @endauth
         </nav>

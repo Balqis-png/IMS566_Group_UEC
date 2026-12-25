@@ -16,7 +16,10 @@
                 @endif
             </small>
         </div>
-        <a href="{{ route('branch.events.index') }}" class="btn btn-dark">Event Management</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('branch.events.index') }}" class="btn btn-dark">Event Management</a>
+            <a href="{{ route('branch.reports.index') }}" class="btn btn-outline-secondary">Reports &amp; Analytics</a>
+        </div>
     </div>
 
     @if (session('status'))

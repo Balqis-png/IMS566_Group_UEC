@@ -14,6 +14,8 @@
     --uec-muted: #71717A;
     --uec-border: #E4E4E7;
     --uec-overlay: rgba(24, 24, 27, 0.62);
+    --uec-report-chart-primary: #18181B;
+    --uec-report-muted: #52525B;
 }
 
 [data-theme="dark"] {
@@ -24,6 +26,8 @@
     --uec-muted: #A1A1AA;
     --uec-border: #323238;
     --uec-overlay: rgba(0, 0, 0, 0.72);
+    --uec-report-chart-primary: #C4F044;
+    --uec-report-muted: #A1A1AA;
 }
 
 * {
@@ -935,6 +939,95 @@ body {
     color: var(--uec-text);
     background-color: var(--uec-card);
     border-color: var(--uec-border);
+}
+
+.uec-report-page {
+    min-width: 0;
+    color: var(--uec-text);
+}
+
+.uec-report-page .card {
+    color: var(--uec-text);
+    background-color: var(--uec-card);
+    border-color: var(--uec-border);
+}
+
+.uec-report-page .text-secondary,
+.uec-report-page .text-muted {
+    color: var(--uec-report-muted) !important;
+}
+
+.uec-report-page .form-label {
+    color: var(--uec-text);
+}
+
+.uec-report-page .form-control,
+.uec-report-page .form-select {
+    color: var(--uec-text);
+    background-color: var(--uec-card);
+    border-color: var(--uec-border);
+}
+
+.uec-report-page .form-control::placeholder {
+    color: var(--uec-report-muted);
+    opacity: 1;
+}
+
+.uec-report-page input[type="date"] {
+    color-scheme: light;
+}
+
+[data-theme="dark"] .uec-report-page input[type="date"] {
+    color-scheme: dark;
+}
+
+.uec-report-page .form-control:focus,
+.uec-report-page .form-select:focus {
+    color: var(--uec-text);
+    background-color: var(--uec-card);
+    border-color: var(--uec-accent);
+}
+
+.uec-report-page .table {
+    --bs-table-bg: var(--uec-card);
+    --bs-table-color: var(--uec-text);
+    --bs-table-border-color: var(--uec-border);
+    --bs-table-hover-bg: var(--uec-secondary);
+    --bs-table-hover-color: var(--uec-text);
+}
+
+.uec-report-page .btn-outline-secondary {
+    color: var(--uec-text);
+    border-color: var(--uec-report-muted);
+}
+
+.uec-report-page .btn-outline-secondary:hover {
+    color: var(--uec-text);
+    border-color: var(--uec-text);
+    background-color: var(--uec-secondary);
+}
+
+.uec-report-page :focus-visible {
+    outline-color: var(--uec-accent);
+}
+
+.uec-report-page .report-chart-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    height: 16rem;
+    min-height: 16rem;
+    margin-block: 0.5rem 1rem;
+}
+
+.uec-report-page .report-chart-wrap canvas {
+    display: block;
+    max-width: 100%;
+}
+
+.uec-report-page .report-branch-chart-wrap {
+    height: 28rem;
+    min-height: 28rem;
 }
 
 .uec-management-surface .table {
@@ -2275,6 +2368,16 @@ body {
 }
 
 @media (max-width: 575.98px) {
+    .uec-report-page .report-chart-wrap {
+        height: 13.75rem;
+        min-height: 13.75rem;
+    }
+
+    .uec-report-page .report-branch-chart-wrap {
+        height: 31rem;
+        min-height: 31rem;
+    }
+
     .uec-header-content {
         min-height: 62px;
         padding-inline: 0.5rem;

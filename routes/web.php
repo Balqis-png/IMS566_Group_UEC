@@ -12,6 +12,7 @@ use App\Http\Controllers\EventRegistrationController;
 use App\Http\Controllers\GoogleCalendarConnectionController;
 use App\Http\Controllers\Management\EventManagementController;
 use App\Http\Controllers\PublicEventController;
+use App\Http\Controllers\ReportingController;
 use App\Http\Controllers\StudentStaffDashboardController;
 use App\Http\Controllers\TicketController;
 use Illuminate\Http\Request;
@@ -66,6 +67,10 @@ Route::middleware(['auth', 'role:system_admin'])
     ->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])
             ->name('dashboard');
+        Route::get('/reports', [ReportingController::class, 'adminIndex'])->name('reports.index');
+        Route::get('/reports/pdf', [ReportingController::class, 'adminPdf'])->name('reports.pdf');
+        Route::get('/reports/events/{event}.pdf', [ReportingController::class, 'adminEventPdf'])
+            ->whereNumber('event')->name('reports.events.pdf');
         Route::get('/events', [EventManagementController::class, 'adminIndex'])->name('events.index');
         Route::get('/events/{id}/registrations', [EventRegistrationController::class, 'adminIndex'])
             ->whereNumber('id')
@@ -83,6 +88,10 @@ Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff', 'branc
     ->name('branch.')
     ->group(function () {
         Route::get('/dashboard', [BranchDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/reports', [ReportingController::class, 'branchIndex'])->name('reports.index');
+        Route::get('/reports/pdf', [ReportingController::class, 'branchPdf'])->name('reports.pdf');
+        Route::get('/reports/events/{event}.pdf', [ReportingController::class, 'branchEventPdf'])
+            ->whereNumber('event')->name('reports.events.pdf');
         Route::get('/events', [EventManagementController::class, 'branchIndex'])->name('events.index');
         Route::get('/events/{id}/registrations', [EventRegistrationController::class, 'branchIndex'])
             ->whereNumber('id')

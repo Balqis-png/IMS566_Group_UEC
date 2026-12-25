@@ -11,6 +11,7 @@
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('admin.events.index') }}" class="btn btn-dark btn-sm">Event Management</a>
+            <a href="{{ route('admin.reports.index') }}" class="btn btn-outline-secondary btn-sm">Reports &amp; Analytics</a>
             @if (Route::has('admin.users.index'))
                 <a href="{{ route('admin.users.index') }}" class="btn btn-primary btn-sm">Manage Users</a>
             @endif
