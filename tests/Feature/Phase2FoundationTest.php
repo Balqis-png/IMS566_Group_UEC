@@ -367,7 +367,7 @@ class Phase2FoundationTest extends TestCase
         $branch = IprmsaBranchFactory::new()->create();
         $this->addBranchMember($branchHead, $branch, true);
         $this->addBranchMember($branchStaff, $branch);
-        $event = EventFactory::new()->create(['branch_id' => $branch->id]);
+        $event = EventFactory::new()->create(['branch_id' => $branch->id, 'created_by' => $branchStaff->id]);
         $this->submitEventAsStaff($branchStaff, $event->id);
 
         $this->actingAs($branchHead)
@@ -395,7 +395,7 @@ class Phase2FoundationTest extends TestCase
         $branch = IprmsaBranchFactory::new()->create();
         $this->addBranchMember($branchHead, $branch, true);
         $this->addBranchMember($branchStaff, $branch);
-        $event = EventFactory::new()->create(['branch_id' => $branch->id]);
+        $event = EventFactory::new()->create(['branch_id' => $branch->id, 'created_by' => $branchStaff->id]);
         $this->submitEventAsStaff($branchStaff, $event->id);
 
         $this->actingAs($branchHead)
@@ -502,7 +502,11 @@ class Phase2FoundationTest extends TestCase
         $branch = IprmsaBranchFactory::new()->create();
         $this->addBranchMember($branchStaff, $branch);
         $this->addBranchMember($branchHead, $branch, true);
-        $event = EventFactory::new()->create(['branch_id' => $branch->id, 'visibility' => 'uitm_only']);
+        $event = EventFactory::new()->create([
+            'branch_id' => $branch->id,
+            'created_by' => $branchStaff->id,
+            'visibility' => 'uitm_only',
+        ]);
 
         $this->actingAs($branchStaff)
             ->post(route('branch.events.submit', $event->id))
@@ -543,7 +547,7 @@ class Phase2FoundationTest extends TestCase
         $assignedBranch = IprmsaBranchFactory::new()->create();
         $otherBranch = IprmsaBranchFactory::new()->create();
         $this->addBranchMember($branchStaff, $assignedBranch);
-        $event = EventFactory::new()->create(['branch_id' => $assignedBranch->id]);
+        $event = EventFactory::new()->create(['branch_id' => $assignedBranch->id, 'created_by' => $branchStaff->id]);
 
         $this->actingAs($branchStaff)
             ->post(route('branch.events.submit', $event->id))
@@ -563,7 +567,7 @@ class Phase2FoundationTest extends TestCase
         $branch = IprmsaBranchFactory::new()->create();
         $this->addBranchMember($branchStaff, $branch);
         $this->addBranchMember($branchHead, $branch, true);
-        $event = EventFactory::new()->create(['branch_id' => $branch->id]);
+        $event = EventFactory::new()->create(['branch_id' => $branch->id, 'created_by' => $branchStaff->id]);
         $this->submitEventAsStaff($branchStaff, $event->id);
 
         $this->actingAs($branchHead)

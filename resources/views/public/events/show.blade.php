@@ -38,7 +38,7 @@
             <h1>{{ $event->title }}</h1>
 
             <div class="uec-event-detail-facts">
-                <p><strong>Date and time</strong><time datetime="{{ $event->start_datetime->toIso8601String() }}">{{ $event->start_datetime->format('l, d F Y · g:i A') }}</time></p>
+                <p><strong>Date and time</strong><time datetime="{{ $eventTimezone->toUtcIso8601($event->start_datetime) }}">{{ $eventTimezone->formatForUser($event->start_datetime, 'l, d F Y · g:i A') }}</time></p>
                 <p><strong>Venue</strong><span>{{ $event->venue }}</span></p>
                 @if ($event->campus)
                     <p><strong>Campus</strong><span>{{ $event->campus->name }}</span></p>

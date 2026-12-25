@@ -4,6 +4,9 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\StaffLoginController;
 use App\Http\Controllers\Branch\BranchDashboardController;
+use App\Http\Controllers\Branch\EventSubmissionController;
+use App\Http\Controllers\EventImageController;
+use App\Http\Controllers\Management\EventManagementController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\StudentStaffDashboardController;
 use Illuminate\Http\Request;
@@ -17,6 +20,10 @@ Route::get('/events', [PublicEventController::class, 'index'])->name('events.ind
 Route::get('/events/{id}', [PublicEventController::class, 'show'])
     ->whereNumber('id')
     ->name('events.show');
+
+Route::get('/event-images/{eventImage}', [EventImageController::class, 'show'])
+    ->whereNumber('eventImage')
+    ->name('event-images.show');
 
 Route::get('/login', [StaffLoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [StaffLoginController::class, 'login'])->name('login.attempt');
@@ -41,6 +48,8 @@ Route::middleware(['auth', 'role:system_admin'])
     ->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])
             ->name('dashboard');
+        Route::get('/events', [EventManagementController::class, 'adminIndex'])->name('events.index');
+        Route::get('/events/{id}', [EventManagementController::class, 'adminShow'])->whereNumber('id')->name('events.show');
         Route::post('/settings', [AdminDashboardController::class, 'updateSettings'])->name('settings.update');
     });
 
@@ -50,6 +59,13 @@ Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff', 'branc
     ->name('branch.')
     ->group(function () {
         Route::get('/dashboard', [BranchDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/events', [EventManagementController::class, 'branchIndex'])->name('events.index');
+        Route::get('/events/create', [EventSubmissionController::class, 'create'])->name('events.create');
+        Route::get('/events/{id}', [EventManagementController::class, 'branchShow'])->whereNumber('id')->name('events.show');
+        Route::get('/events/{id}/edit', [EventSubmissionController::class, 'edit'])->whereNumber('id')->name('events.edit');
+        Route::put('/events/{id}', [EventSubmissionController::class, 'update'])->whereNumber('id')->name('events.update');
+        Route::delete('/events/{id}', [EventSubmissionController::class, 'destroy'])->whereNumber('id')->name('events.destroy');
+        Route::post('/events', [EventSubmissionController::class, 'store'])->name('events.store');
         Route::post('/events/{id}/submit', [BranchDashboardController::class, 'submitEvent'])->name('events.submit');
         Route::post('/events/{id}/approve', [BranchDashboardController::class, 'approveEvent'])->name('events.approve');
         Route::post('/events/{id}/reject', [BranchDashboardController::class, 'rejectEvent'])->name('events.reject');

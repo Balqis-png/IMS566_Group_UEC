@@ -84,7 +84,7 @@
                         @forelse($registeredEvents as $ev)
                             <tr>
                                 <td>{{ $ev->title }}</td>
-                                <td>{{ \Illuminate\Support\Carbon::parse($ev->start_at)->format('d M Y, h:i A') }}</td>
+                                <td>{{ $eventTimezone->formatForUser($ev->start_at, 'd M Y, h:i A') }}</td>
                                 <td>{{ $ev->location ?? '-' }}</td>
                                 <td><span class="badge text-bg-primary">{{ $ev->registration_status ?? 'registered' }}</span></td>
                             </tr>
@@ -105,7 +105,7 @@
                         <div class="card p-3 h-100 d-flex justify-content-between">
                             <div>
                                 <h3 class="h6 mb-1">{{ $ev->title }}</h3>
-                                <div class="text-muted small mb-2">{{ \Illuminate\Support\Carbon::parse($ev->start_at)->format('d M Y, h:i A') }} · {{ $ev->location ?? 'UiTM' }}</div>
+                                <div class="text-muted small mb-2">{{ $eventTimezone->formatForUser($ev->start_at, 'd M Y, h:i A') }} · {{ $ev->location ?? 'UiTM' }}</div>
                             </div>
                             <form method="POST" action="{{ route('events.save', $ev->id) }}">
                                 @csrf
@@ -127,7 +127,7 @@
                     <div class="col-md-4">
                         <div class="card p-3 text-center">
                             <h3 class="h6 mb-1">{{ $ticket->title }}</h3>
-                            <div class="text-muted small mb-2">{{ \Illuminate\Support\Carbon::parse($ticket->start_at)->format('d M Y') }}</div>
+                            <div class="text-muted small mb-2">{{ $eventTimezone->formatForUser($ticket->start_at, 'd M Y') }}</div>
                             <img class="mx-auto my-2" width="160" height="160"
                                  src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ urlencode($code) }}"
                                  alt="QR Ticket {{ $code }}">
@@ -150,7 +150,7 @@
                         @forelse($attendanceHistory as $log)
                             <tr>
                                 <td>{{ $log->title }}</td>
-                                <td>{{ \Illuminate\Support\Carbon::parse($log->checked_in_at ?? $log->start_at)->format('d M Y, h:i A') }}</td>
+                                <td>{{ $eventTimezone->formatForUser($log->checked_in_at ?? $log->start_at, 'd M Y, h:i A') }}</td>
                                 <td><span class="badge text-bg-success">{{ $log->status ?? 'attended' }}</span></td>
                             </tr>
                         @empty
@@ -172,7 +172,7 @@
                         @forelse($savedEvents as $ev)
                             <tr>
                                 <td>{{ $ev->title }}</td>
-                                <td>{{ \Illuminate\Support\Carbon::parse($ev->start_at)->format('d M Y, h:i A') }}</td>
+                                <td>{{ $eventTimezone->formatForUser($ev->start_at, 'd M Y, h:i A') }}</td>
                                 <td>{{ $ev->location ?? '-' }}</td>
                                 <td class="text-end">
                                     <form method="POST" action="{{ route('events.save', $ev->id) }}" class="d-inline">
@@ -241,6 +241,7 @@
             calendarRendered = true;
             const calendar = new FullCalendar.Calendar(document.getElementById('uecCalendar'), {
                 initialView: 'dayGridMonth',
+                timeZone: 'local',
                 height: 520,
                 events: @json($calendarEvents)
             });

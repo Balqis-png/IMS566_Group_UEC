@@ -152,13 +152,13 @@
             <div class="uec-calendar-preview-list">
                 @foreach ($calendarPreviewEvents as $event)
                     <a class="uec-calendar-preview-item" href="{{ route('events.show', $event->id) }}">
-                        <time datetime="{{ $event->start_datetime->toIso8601String() }}">
-                            <span>{{ $event->start_datetime->format('d') }}</span>
-                            <small>{{ $event->start_datetime->format('M') }}</small>
+                        <time datetime="{{ $eventTimezone->toUtcIso8601($event->start_datetime) }}">
+                            <span>{{ $eventTimezone->formatForUser($event->start_datetime, 'd') }}</span>
+                            <small>{{ $eventTimezone->formatForUser($event->start_datetime, 'M') }}</small>
                         </time>
                         <span class="uec-calendar-preview-copy">
                             <strong>{{ $event->title }}</strong>
-                            <small>{{ $event->start_datetime->format('D, g:i A') }} · {{ $event->branch?->state?->name ?? 'UiTM' }}</small>
+                            <small>{{ $eventTimezone->formatForUser($event->start_datetime, 'D, g:i A') }} · {{ $event->branch?->state?->name ?? 'UiTM' }}</small>
                         </span>
                         <span class="uec-calendar-preview-arrow" aria-hidden="true">→</span>
                     </a>

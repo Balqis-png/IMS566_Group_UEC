@@ -1,4 +1,12 @@
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-confirm-delete], [data-confirm-action]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (!window.confirm(form.dataset.confirmMessage || 'Delete this event?')) {
+                event.preventDefault();
+            }
+        });
+    });
+
     const html = document.documentElement;
     const themeToggleButtons = document.querySelectorAll('[data-theme-toggle]');
     const drawer = document.getElementById('uecDrawer');
@@ -216,6 +224,82 @@ document.addEventListener('DOMContentLoaded', () => {
             showFallback();
         }
     });
+
+    const posterInput = document.getElementById('poster');
+    const posterPreviewContainer = document.querySelector('[data-poster-preview-container]');
+    const posterPreview = document.querySelector('[data-poster-preview]');
+    const posterRemoveButton = document.querySelector('[data-poster-remove]');
+    const posterStatus = document.getElementById('posterStatus');
+    const visibilityInput = document.getElementById('visibility');
+    const registrationSettings = document.querySelector('[data-registration-settings]');
+    const branchOnlyNotice = document.querySelector('[data-branch-only-notice]');
+    let posterPreviewUrl = null;
+
+    function clearPosterSelection() {
+        if (posterPreviewUrl) {
+            URL.revokeObjectURL(posterPreviewUrl);
+            posterPreviewUrl = null;
+        }
+
+        if (posterInput) {
+            posterInput.value = '';
+        }
+
+        if (posterPreview) {
+            posterPreview.removeAttribute('src');
+        }
+
+        if (posterPreviewContainer) {
+            posterPreviewContainer.hidden = true;
+        }
+
+        if (posterStatus) {
+            posterStatus.textContent = 'No poster selected.';
+        }
+    }
+
+    posterInput?.addEventListener('change', () => {
+        const selectedFile = posterInput.files?.[0];
+
+        if (!selectedFile || !posterPreview || !posterPreviewContainer) {
+            clearPosterSelection();
+            return;
+        }
+
+        if (posterPreviewUrl) {
+            URL.revokeObjectURL(posterPreviewUrl);
+        }
+
+        posterPreviewUrl = URL.createObjectURL(selectedFile);
+        posterPreview.src = posterPreviewUrl;
+        posterPreviewContainer.hidden = false;
+
+        if (posterStatus) {
+            posterStatus.textContent = `Selected poster: ${selectedFile.name}`;
+        }
+    });
+
+    posterRemoveButton?.addEventListener('click', clearPosterSelection);
+
+    function updateRegistrationVisibility(clearBranchOnlyValues) {
+        if (!visibilityInput || !registrationSettings || !branchOnlyNotice) {
+            return;
+        }
+
+        const isBranchOnly = visibilityInput.value === 'branch_only';
+        const hasRegistrationErrors = registrationSettings.querySelector('.is-invalid');
+        registrationSettings.hidden = isBranchOnly && !hasRegistrationErrors;
+        branchOnlyNotice.hidden = !isBranchOnly;
+
+        if (isBranchOnly && clearBranchOnlyValues) {
+            registrationSettings.querySelectorAll('input').forEach((input) => {
+                input.value = '';
+            });
+        }
+    }
+
+    visibilityInput?.addEventListener('change', () => updateRegistrationVisibility(true));
+    updateRegistrationVisibility(false);
 
     document.addEventListener('keydown', (event) => {
         if (!drawer?.classList.contains('active')) {

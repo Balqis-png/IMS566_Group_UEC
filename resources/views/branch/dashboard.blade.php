@@ -16,6 +16,7 @@
                 @endif
             </small>
         </div>
+        <a href="{{ route('branch.events.index') }}" class="btn btn-dark">Event Management</a>
     </div>
 
     @if (session('status'))
@@ -63,47 +64,40 @@
         </div>
     </div>
 
-    {{-- Pending Approvals (Ketua Staff Review) --}}
+    {{-- Current branch submissions --}}
     <div class="card p-3 mb-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h6 mb-0">Pending approvals (Ketua Staff)</h2>
-            <span class="badge bg-warning text-dark">{{ $pendingApprovals->count() }} pending</span>
+            <h2 class="h6 mb-0">{{ $isKetua ? 'Pending approvals' : 'Submissions awaiting review' }}</h2>
+            <span class="badge bg-warning text-dark">{{ $eventStats['pending'] }} pending</span>
         </div>
         <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Event Title</th>
-                        <th>Status</th>
-                        @if ($isKetua)
-                            <th class="text-end">Action</th>
-                        @endif
+                        <th scope="col">Event</th>
+                        <th scope="col">Submitted by</th>
+                        <th scope="col">Visibility</th>
+                        <th scope="col">Approval</th>
+                        <th scope="col" class="text-end">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($pendingApprovals as $event)
                         <tr>
-                            <td>{{ $event->id }}</td>
-                            <td>{{ $event->title ?? $event->name ?? 'Untitled Event' }}</td>
-                            <td><span class="badge bg-warning text-dark">{{ $event->approval_status }}</span></td>
-                            @if ($isKetua)
-                                <td class="text-end">
-                                    <form method="POST" action="{{ route('branch.events.approve', $event->id) }}" class="d-inline">
-                                        @csrf
-                                        <button type="submit" class="btn btn-success btn-sm">Approve</button>
-                                    </form>
-                                    <form method="POST" action="{{ route('branch.events.reject', $event->id) }}" class="d-inline">
-                                        @csrf
-                                        <input type="text" name="remarks" class="form-control form-control-sm d-inline-block w-auto" maxlength="2000" placeholder="Reason" aria-label="Rejection reason" required>
-                                        <button type="submit" class="btn btn-danger btn-sm">Reject</button>
-                                    </form>
-                                </td>
-                            @endif
+                            <th scope="row">
+                                <a href="{{ route('branch.events.show', $event) }}" class="fw-semibold">{{ $event->title }}</a>
+                                <div class="small text-secondary">Event #{{ $event->id }} · {{ $eventTimezone->formatForUser($event->start_datetime, 'd M Y, g:i A') }} MYT</div>
+                            </th>
+                            <td>{{ $event->approvals->first()?->reviewer?->name ?? $event->creator?->name ?? 'Account unavailable' }}</td>
+                            <td>{{ str($event->visibility)->replace('_', ' ')->title() }}</td>
+                            <td><span class="badge bg-warning text-dark">Pending Review</span></td>
+                            <td class="text-end">
+                                <a href="{{ route('branch.events.show', $event) }}" class="btn btn-outline-secondary btn-sm">{{ $isKetua ? 'Review submission' : 'View status' }}</a>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $isKetua ? 4 : 3 }}" class="text-muted">No pending event submissions.</td>
+                            <td colspan="5" class="text-muted">{{ $isKetua ? 'No event submissions need your review.' : 'No branch submissions are awaiting review.' }}</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -129,7 +123,7 @@
                         <tr>
                             <td>{{ $event->id }}</td>
                             <td>{{ $event->title ?? $event->name ?? 'Untitled Event' }}</td>
-                            <td>{{ $event->start_datetime?->format('d M Y, h:i A') ?? '-' }}</td>
+                            <td>{{ $eventTimezone->formatForUser($event->start_datetime, 'd M Y, h:i A') ?? '-' }}</td>
                             <td><span class="badge bg-success">{{ $event->status ?? 'approved' }}</span></td>
                         </tr>
                     @empty

@@ -4,36 +4,43 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\EventCategory;
+use App\Models\EventImage;
 use App\Models\State;
 use App\Models\User;
 use App\Services\EventDiscoveryService;
+use App\Services\EventTimezoneService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class PublicEventController extends Controller
 {
-    public function home(Request $request, EventDiscoveryService $discovery): View
+    public function home(Request $request, EventDiscoveryService $discovery, EventTimezoneService $timezones): View
     {
         $viewer = $request->user();
+        $nowUtc = $timezones->nowUtc();
+        $localMonthStart = $timezones->nowMalaysiaTime()->startOfMonth();
+        $nextLocalMonthStartUtc = $timezones->toUtc($localMonthStart->addMonth());
         $featuredEvents = $this->eventCards($discovery, $viewer)
-            ->where('events.start_datetime', '>=', now())
+            ->where('events.start_datetime', '>=', $nowUtc)
             ->orderBy('events.start_datetime')
             ->limit(3)
             ->get();
         $featuredEventIds = $featuredEvents->modelKeys();
 
         $upcomingEvents = $this->eventCards($discovery, $viewer)
-            ->where('events.start_datetime', '>=', now())
+            ->where('events.start_datetime', '>=', $nowUtc)
             ->when($featuredEventIds !== [], fn (Builder $query): Builder => $query->whereNotIn('events.id', $featuredEventIds))
             ->orderBy('events.start_datetime')
             ->limit(6)
             ->get();
 
         $calendarPreviewEvents = $this->eventCards($discovery, $viewer)
-            ->whereBetween('events.start_datetime', [now(), now()->endOfMonth()])
+            ->where('events.start_datetime', '>=', $nowUtc)
+            ->where('events.start_datetime', '<', $nextLocalMonthStartUtc)
             ->orderBy('events.start_datetime')
             ->limit(5)
             ->get();
@@ -47,10 +54,11 @@ class PublicEventController extends Controller
             'calendarPreviewEvents' => $this->prepareEventCards($calendarPreviewEvents),
             'categories' => $categories,
             'states' => $states,
+            'eventTimezone' => $timezones,
         ]);
     }
 
-    public function index(Request $request, EventDiscoveryService $discovery): View
+    public function index(Request $request, EventDiscoveryService $discovery, EventTimezoneService $timezones): View
     {
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -75,7 +83,7 @@ class PublicEventController extends Controller
                 ->whereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery->where('slug', $category)))
             ->when($validated['state'] ?? null, fn (Builder $query, string $stateCode): Builder => $query
                 ->whereHas('branch.state', fn (Builder $stateQuery): Builder => $stateQuery->where('code', $stateCode)))
-            ->orderByRaw('CASE WHEN events.end_datetime >= ? THEN 0 ELSE 1 END', [now()])
+            ->orderByRaw('CASE WHEN events.end_datetime >= ? THEN 0 ELSE 1 END', [$timezones->nowUtc()])
             ->orderBy('events.start_datetime')
             ->limit(12)
             ->get();
@@ -87,10 +95,11 @@ class PublicEventController extends Controller
             'searchTerm' => $searchTerm,
             'selectedCategory' => $validated['category'] ?? '',
             'selectedState' => $validated['state'] ?? '',
+            'eventTimezone' => $timezones,
         ]);
     }
 
-    public function show(Request $request, EventDiscoveryService $discovery, string $id): View
+    public function show(Request $request, EventDiscoveryService $discovery, EventTimezoneService $timezones, string $id): View
     {
         $event = $this->eventCards($discovery, $request->user())
             ->whereKey($id)
@@ -98,7 +107,7 @@ class PublicEventController extends Controller
 
         $this->prepareEventCards(collect([$event]));
 
-        return view('public.events.show', ['event' => $event]);
+        return view('public.events.show', ['event' => $event, 'eventTimezone' => $timezones]);
     }
 
     /**
@@ -183,17 +192,46 @@ class PublicEventController extends Controller
     {
         return $events->each(function (Event $event): void {
             $image = $event->images->first();
-            $imagePath = $image?->image_path;
-            $imageExists = $imagePath !== null && Storage::disk('public')->exists($imagePath);
+            $imageExists = $image !== null && $this->hasDeliverableImage($image, $event->id);
 
             $event->setAttribute(
                 'discovery_image_url',
-                $imageExists ? Storage::disk('public')->url($imagePath) : null,
+                $imageExists ? route('event-images.show', $image) : null,
             );
             $event->setAttribute(
                 'discovery_image_alt',
                 filled($image?->caption) ? $image->caption : 'Event poster for '.$event->title,
             );
         });
+    }
+
+    private function hasDeliverableImage(EventImage $image, int $eventId): bool
+    {
+        $path = $image->image_path;
+
+        if (str_starts_with($path, 'event-posters/')) {
+            return dirname($path) === 'event-posters/'.$eventId
+                && Str::isUuid(pathinfo($path, PATHINFO_FILENAME))
+                && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['jpg', 'png', 'webp'], true)
+                && $this->isSupportedStoredImage('local', $path);
+        }
+
+        return $path !== ''
+            && ! str_starts_with($path, '/')
+            && ! str_contains($path, '\\')
+            && ! str_contains($path, "\0")
+            && preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._\/-]*\z/', $path) === 1
+            && ! in_array('', explode('/', $path), true)
+            && ! in_array('.', explode('/', $path), true)
+            && ! in_array('..', explode('/', $path), true)
+            && $this->isSupportedStoredImage('public', $path);
+    }
+
+    private function isSupportedStoredImage(string $diskName, string $path): bool
+    {
+        $disk = Storage::disk($diskName);
+
+        return $disk->exists($path)
+            && in_array($disk->mimeType($path), ['image/jpeg', 'image/png', 'image/webp'], true);
     }
 }

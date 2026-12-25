@@ -12,6 +12,7 @@
 <body>
     @php
         $dashboardRoute = null;
+        $eventManagementRoute = null;
         $accountRole = null;
         $avatarUrl = null;
         $accountInitials = '';
@@ -21,12 +22,15 @@
 
             if ($authenticatedUser->hasRole('system_admin')) {
                 $dashboardRoute = route('admin.dashboard');
+                $eventManagementRoute = route('admin.events.index');
                 $accountRole = 'System Admin';
             } elseif ($authenticatedUser->hasRole('iprmsa_ketua_staff')) {
                 $dashboardRoute = route('branch.dashboard');
+                $eventManagementRoute = route('branch.events.index');
                 $accountRole = 'IPRMSA Ketua Staff';
             } elseif ($authenticatedUser->hasRole('iprmsa_branch_staff')) {
                 $dashboardRoute = route('branch.dashboard');
+                $eventManagementRoute = route('branch.events.index');
                 $accountRole = 'IPRMSA Staff';
             } elseif ($authenticatedUser->hasRole(['uitm_student', 'uitm_staff'])) {
                 $dashboardRoute = route('dashboard');
@@ -172,6 +176,9 @@
             @auth
                 @if ($dashboardRoute)
                     <a href="{{ $dashboardRoute }}" class="uec-nav-link" aria-label="Open your authorized dashboard">Dashboard</a>
+                @endif
+                @if ($eventManagementRoute)
+                    <a href="{{ $eventManagementRoute }}" class="uec-nav-link {{ request()->routeIs('branch.events.index', 'admin.events.index') ? 'active' : '' }}" @if (request()->routeIs('branch.events.index', 'admin.events.index')) aria-current="page" @endif>Event Management</a>
                 @endif
             @endauth
         </nav>

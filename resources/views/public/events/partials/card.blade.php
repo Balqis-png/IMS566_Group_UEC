@@ -29,7 +29,7 @@
         <h3>{{ $event->title }}</h3>
         <p class="uec-event-description">{{ \Illuminate\Support\Str::limit($event->description, 140) }}</p>
         <p class="uec-event-date">
-            <time datetime="{{ $event->start_datetime->toIso8601String() }}">{{ $event->start_datetime->format('D, d M Y · g:i A') }}</time>
+            <time datetime="{{ $eventTimezone->toUtcIso8601($event->start_datetime) }}">{{ $eventTimezone->formatForUser($event->start_datetime, 'D, d M Y · g:i A') }}</time>
         </p>
         <p class="uec-event-venue">{{ $event->campus?->name ? $event->campus->name.' · ' : '' }}{{ $event->venue }}</p>
         <a class="uec-event-detail-link" href="{{ route('events.show', $event->id) }}">

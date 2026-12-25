@@ -1,0 +1,20 @@
+@extends('layouts.public')
+
+@section('title', 'Edit Event – UEC')
+
+@section('content')
+<main class="container py-4 py-lg-5 uec-event-form-page">
+    <header class="mb-4">
+        <a href="{{ route('branch.events.show', $event) }}" class="text-decoration-none">← Back to Event Details</a>
+        <p class="text-uppercase small fw-semibold text-secondary mt-3 mb-1">{{ $branch->name }}</p>
+        <h1 class="h2 mb-2">Edit event</h1>
+        <p class="text-secondary mb-0">Changes to event details, schedule, venue, visibility or poster require branch-head review before discovery.</p>
+    </header>
+
+    @if ($errors->has('form'))
+        <div class="alert alert-danger" role="alert">{{ $errors->first('form') }}</div>
+    @endif
+
+    @include('branch.events.form')
+</main>
+@endsection

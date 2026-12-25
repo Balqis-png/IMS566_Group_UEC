@@ -12,6 +12,7 @@ use Database\Factories\EventFactory;
 use Database\Factories\IprmsaBranchFactory;
 use Database\Factories\StateFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -323,11 +324,12 @@ class EventDiscoveryTest extends TestCase
     public function test_public_event_image_uses_valid_storage_asset_and_restricted_image_stays_out_of_guest_html(): void
     {
         Storage::fake('public');
-        $assetPath = 'events/public-discovery-image.svg';
-        Storage::disk('public')->put($assetPath, '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+        $assetPath = 'events/public-discovery-image.png';
+        $temporaryImage = UploadedFile::fake()->image('public-discovery-image.png');
+        Storage::disk('public')->put($assetPath, file_get_contents($temporaryImage->getRealPath()));
 
         $publicEvent = $this->publishedEvent('Public Event With Image Example');
-        EventImage::query()->create([
+        $publicImage = EventImage::query()->create([
             'event_id' => $publicEvent->id,
             'image_path' => $assetPath,
             'caption' => 'Public event poster',
@@ -345,7 +347,8 @@ class EventDiscoveryTest extends TestCase
         ]);
 
         $response = $this->get(url('/'))->assertOk();
-        $response->assertSee(Storage::disk('public')->url($assetPath), false);
+        $response->assertSee(route('event-images.show', $publicImage), false);
+        $response->assertDontSee(Storage::disk('public')->url($assetPath), false);
         $response->assertSee('Public event poster');
         $response->assertDontSee('events/restricted-image-marker.svg');
         $response->assertDontSee('Restricted event poster marker');

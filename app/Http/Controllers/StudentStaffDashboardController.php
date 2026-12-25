@@ -7,6 +7,7 @@ use App\Models\Bookmark;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Services\EventDiscoveryService;
+use App\Services\EventTimezoneService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class StudentStaffDashboardController extends Controller
 {
-    public function index(Request $request, EventDiscoveryService $discovery): View
+    public function index(Request $request, EventDiscoveryService $discovery, EventTimezoneService $timezones): View
     {
         $user = $request->user();
 
@@ -39,7 +40,7 @@ class StudentStaffDashboardController extends Controller
         ]);
 
         $upcomingEvents = $discovery->queryFor($user)
-            ->where('start_datetime', '>=', now())
+            ->where('start_datetime', '>=', $timezones->nowUtc())
             ->orderBy('start_datetime')
             ->limit(12)
             ->get()
@@ -87,14 +88,15 @@ class StudentStaffDashboardController extends Controller
 
         $calendarEvents = $registeredEvents->map(fn (object $event): array => [
             'title' => $event->title,
-            'start' => Carbon::parse($event->start_at)->toIso8601String(),
+            'start' => $timezones->toUtcIso8601($event->start_at),
             'location' => $event->location,
         ])->values();
 
-        $months = collect(range(5, 0))->map(fn (int $monthsAgo): string => now()->subMonths($monthsAgo)->format('Y-m'));
+        $currentMalaysiaTime = $timezones->nowMalaysiaTime();
+        $months = collect(range(5, 0))->map(fn (int $monthsAgo): string => $currentMalaysiaTime->subMonths($monthsAgo)->format('Y-m'));
         $monthLabels = $months->map(fn (string $yearMonth): string => Carbon::createFromFormat('Y-m', $yearMonth)->format('M Y'))->values();
-        $registrationsByMonth = $registeredEvents->groupBy(fn (object $registration): string => Carbon::parse($registration->start_at)->format('Y-m'));
-        $attendanceByMonth = $attendanceHistory->groupBy(fn (object $attendance): string => Carbon::parse($attendance->checked_in_at)->format('Y-m'));
+        $registrationsByMonth = $registeredEvents->groupBy(fn (object $registration): string => $timezones->formatForUser($registration->start_at, 'Y-m'));
+        $attendanceByMonth = $attendanceHistory->groupBy(fn (object $attendance): string => $timezones->formatForUser($attendance->checked_in_at, 'Y-m'));
 
         $chartStats = [
             'labels' => $monthLabels,
@@ -113,6 +115,7 @@ class StudentStaffDashboardController extends Controller
             'savedEvents' => $savedEvents,
             'calendarEvents' => $calendarEvents,
             'chartStats' => $chartStats,
+            'eventTimezone' => $timezones,
         ]);
     }
 

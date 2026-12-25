@@ -10,6 +10,7 @@
             <small class="text-muted">Role type: <strong>{{ $roleType }}</strong></small>
         </div>
         <div class="d-flex gap-2">
+            <a href="{{ route('admin.events.index') }}" class="btn btn-dark btn-sm">Event Management</a>
             @if (Route::has('admin.users.index'))
                 <a href="{{ route('admin.users.index') }}" class="btn btn-primary btn-sm">Manage Users</a>
             @endif
@@ -72,7 +73,7 @@
                     <a href="{{ Route::has('admin.branches.index') ? route('admin.branches.index') : '#' }}" class="btn btn-light text-start">
                         Branch management shortcuts
                     </a>
-                    <a href="{{ Route::has('admin.events.index') ? route('admin.events.index') : '#' }}" class="btn btn-light text-start">
+                    <a href="{{ route('admin.events.index') }}" class="btn btn-light text-start">
                         Monitor all events
                     </a>
                 </div>

@@ -7,11 +7,14 @@ use App\Models\Event;
 use App\Models\IprmsaBranch;
 use App\Models\Registration;
 use App\Models\User;
+use App\Services\EventManagementService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class AdminDashboardController extends Controller
 {
-    public function index()
+    public function index(EventManagementService $management): View
     {
         $user = auth()->user();
 
@@ -26,7 +29,7 @@ class AdminDashboardController extends Controller
 
         $eventsOverview = [
             'draft' => Event::query()->where('status', 'draft')->count(),
-            'pending' => Event::query()->where('approval_status', 'pending')->count(),
+            'pending' => $management->applyCurrentSubmission(Event::query())->count(),
             'approved' => Event::query()->where('approval_status', 'approved')->count(),
             'rejected' => Event::query()->where('approval_status', 'rejected')->count(),
         ];
@@ -54,7 +57,7 @@ class AdminDashboardController extends Controller
         ]);
     }
 
-    public function updateSettings(Request $request)
+    public function updateSettings(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'app_name' => ['required', 'string', 'max:120'],
