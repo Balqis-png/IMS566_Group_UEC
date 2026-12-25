@@ -167,6 +167,11 @@ class ReportingTest extends TestCase
         );
 
         $this->assertSame(2, $report['events']['total']);
+        $this->assertSame(1, $report['events']['published']);
+        $this->assertSame(0, $report['events']['ongoing']);
+        $this->assertSame(1, $report['events']['completed']);
+        $this->assertSame(0, $report['events']['draft']);
+        $this->assertSame(0, $report['events']['cancelled']);
         $this->assertSame(2, $report['registrations']['confirmed']);
         $this->assertSame(1, $report['registrations']['waitlisted']);
         $this->assertSame(1, $report['registrations']['cancelled']);

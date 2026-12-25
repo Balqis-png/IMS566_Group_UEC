@@ -62,24 +62,38 @@ class ReportingService
         }
         $eventIds = (clone $eventQuery)->select('events.id');
 
+        $lifecycleCounts = (clone $eventQuery)
+            ->selectRaw('COUNT(*) AS total, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS published, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS ongoing, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS completed, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS draft, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS cancelled', [
+                'published',
+                'ongoing',
+                'completed',
+                'draft',
+                'cancelled',
+            ])
+            ->first();
+
+        $pendingReviewCount = (clone $eventQuery)
+            ->where('status', 'draft')
+            ->where('approval_status', 'pending')
+            ->whereHas('approvals', function (Builder $query): void {
+                $query->where('action', 'submitted')
+                    ->whereRaw('event_approvals.id = (select max(latest_approval.id) from event_approvals as latest_approval where latest_approval.event_id = event_approvals.event_id)')
+                    ->whereHas('reviewer', function (Builder $reviewer): void {
+                        $reviewer->where('is_active', true)
+                            ->whereHas('roles', fn (Builder $roles): Builder => $roles->where('slug', 'iprmsa_branch_staff'))
+                            ->whereDoesntHave('roles', fn (Builder $roles): Builder => $roles->whereIn('slug', ['system_admin', 'iprmsa_ketua_staff']))
+                            ->whereHas('branchMemberships', fn (Builder $members): Builder => $members->whereColumn('branch_members.branch_id', 'events.branch_id')->where('is_lead', false)->whereHas('branch', fn (Builder $branch): Builder => $branch->where('is_active', true)));
+                    });
+            })->count();
+
         $eventCounts = [
-            'total' => (clone $eventQuery)->count(),
-            'published' => (clone $eventQuery)->where('status', 'published')->count(),
-            'ongoing' => (clone $eventQuery)->where('status', 'ongoing')->count(),
-            'completed' => (clone $eventQuery)->where('status', 'completed')->count(),
-            'draft' => (clone $eventQuery)->where('status', 'draft')->count(),
-            'cancelled' => (clone $eventQuery)->where('status', 'cancelled')->count(),
-            'pending_review' => (clone $eventQuery)->where('status', 'draft')->where('approval_status', 'pending')
-                ->whereHas('approvals', function (Builder $query): void {
-                    $query->where('action', 'submitted')
-                        ->whereRaw('event_approvals.id = (select max(latest_approval.id) from event_approvals as latest_approval where latest_approval.event_id = event_approvals.event_id)')
-                        ->whereHas('reviewer', function (Builder $reviewer): void {
-                            $reviewer->where('is_active', true)
-                                ->whereHas('roles', fn (Builder $roles): Builder => $roles->where('slug', 'iprmsa_branch_staff'))
-                                ->whereDoesntHave('roles', fn (Builder $roles): Builder => $roles->whereIn('slug', ['system_admin', 'iprmsa_ketua_staff']))
-                                ->whereHas('branchMemberships', fn (Builder $members): Builder => $members->whereColumn('branch_members.branch_id', 'events.branch_id')->where('is_lead', false)->whereHas('branch', fn (Builder $branch): Builder => $branch->where('is_active', true)));
-                        });
-                })->count(),
+            'total' => (int) $lifecycleCounts->total,
+            'published' => (int) $lifecycleCounts->published,
+            'ongoing' => (int) $lifecycleCounts->ongoing,
+            'completed' => (int) $lifecycleCounts->completed,
+            'draft' => (int) $lifecycleCounts->draft,
+            'cancelled' => (int) $lifecycleCounts->cancelled,
+            'pending_review' => $pendingReviewCount,
         ];
 
         $registrationTotals = DB::table('registrations')
