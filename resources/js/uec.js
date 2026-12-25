@@ -636,4 +636,71 @@ document.addEventListener('DOMContentLoaded', () => {
             calendarStatus.textContent = 'The calendar could not be started in this browser.';
         }
     }
+
+    const installButton = document.querySelector('[data-pwa-install]');
+    const installHelp = document.getElementById('uecPwaInstallHelp');
+    const installGuidance = installHelp?.querySelector('[data-pwa-install-guidance]');
+    const installCloseButton = installHelp?.querySelector('[data-pwa-install-close]');
+    const isIosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandaloneApp = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    let pendingInstallPrompt = null;
+
+    const hideInstallButton = () => {
+        if (installButton instanceof HTMLButtonElement) {
+            installButton.hidden = true;
+        }
+    };
+
+    if (installButton instanceof HTMLButtonElement && !isStandaloneApp) {
+        if (isIosDevice) {
+            installButton.hidden = false;
+
+            if (installGuidance instanceof HTMLElement) {
+                installGuidance.textContent = 'In Safari, tap Share, then choose Add to Home Screen to install UEC.';
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (event) => {
+            event.preventDefault();
+            pendingInstallPrompt = event;
+            installButton.hidden = false;
+        });
+
+        installButton.addEventListener('click', async () => {
+            if (pendingInstallPrompt) {
+                const promptEvent = pendingInstallPrompt;
+                pendingInstallPrompt = null;
+
+                try {
+                    await promptEvent.prompt();
+                    await promptEvent.userChoice;
+                } catch {
+                    // The browser can withdraw its install prompt before it is opened.
+                }
+
+                hideInstallButton();
+
+                return;
+            }
+
+            if (isIosDevice && installHelp instanceof HTMLDialogElement && !installHelp.open) {
+                installHelp.showModal();
+                installCloseButton?.focus();
+            }
+        });
+
+        if (installCloseButton instanceof HTMLButtonElement && installHelp instanceof HTMLDialogElement) {
+            installCloseButton.addEventListener('click', () => installHelp.close());
+        }
+
+        window.addEventListener('appinstalled', () => {
+            pendingInstallPrompt = null;
+            hideInstallButton();
+        });
+    }
+
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register('/service-worker.js', { scope: '/', updateViaCache: 'none' }).catch(() => {});
+    }
 });

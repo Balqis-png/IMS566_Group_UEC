@@ -923,6 +923,18 @@ body {
     color: var(--uec-primary);
 }
 
+.uec-install-button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+}
+
+.uec-install-button[hidden] {
+    display: none;
+}
+
 .uec-card {
     border: 1px solid var(--uec-border);
     border-radius: 1.25rem;

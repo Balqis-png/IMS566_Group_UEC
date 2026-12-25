@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'UEC – UiTM Event Calendar')</title>
+    <meta name="theme-color" content="#C4F044">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     @stack('styles')
@@ -208,6 +211,10 @@
         </nav>
 
         <div class="pt-3 border-top uec-drawer-footer">
+            <button type="button" class="uec-nav-link uec-install-button" data-pwa-install hidden>
+                Install UEC
+            </button>
+
             @guest
                 <a href="{{ route('login') }}" class="btn btn-uec-accent w-100" data-login-modal-trigger>Login</a>
             @else
@@ -232,6 +239,14 @@
             </div>
         </div>
     </aside>
+
+    <dialog id="uecPwaInstallHelp" class="uec-calendar-dialog" aria-labelledby="uecPwaInstallTitle">
+        <div class="uec-calendar-dialog-header">
+            <h2 id="uecPwaInstallTitle">Install UEC</h2>
+            <button type="button" class="uec-icon-btn" data-pwa-install-close aria-label="Close install instructions">✕</button>
+        </div>
+        <p class="uec-calendar-dialog-note" data-pwa-install-guidance></p>
+    </dialog>
 
     @guest
         @unless (request()->routeIs('login'))
