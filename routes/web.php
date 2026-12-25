@@ -4,22 +4,19 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\StaffLoginController;
 use App\Http\Controllers\Branch\BranchDashboardController;
+use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\StudentStaffDashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [PublicEventController::class, 'home'])->name('home');
 
-Route::get('/events', function () {
-    return view('public.events.index');
-});
+Route::get('/events', [PublicEventController::class, 'index'])->name('events.index');
 
-Route::get('/events/{id}', function ($id) {
-    return view('public.events.show', ['id' => $id]);
-});
+Route::get('/events/{id}', [PublicEventController::class, 'show'])
+    ->whereNumber('id')
+    ->name('events.show');
 
 Route::get('/login', [StaffLoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [StaffLoginController::class, 'login'])->name('login.attempt');

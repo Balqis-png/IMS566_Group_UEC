@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\Bookmark;
 use App\Models\Event;
 use App\Models\Registration;
+use App\Services\EventDiscoveryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -13,14 +14,17 @@ use Illuminate\View\View;
 
 class StudentStaffDashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, EventDiscoveryService $discovery): View
     {
         $user = $request->user();
 
         $registrations = Registration::query()
-            ->with(['event', 'ticket'])
+            ->with([
+                'event' => fn ($query) => $discovery->applyTo($query->getQuery(), $user),
+                'ticket',
+            ])
             ->where('user_id', $user->id)
-            ->whereHas('event', fn ($query) => $query->whereIn('visibility', ['public', 'uitm_only']))
+            ->whereHas('event', fn ($query) => $discovery->applyTo($query, $user))
             ->latest('registered_at')
             ->get();
 
@@ -34,10 +38,7 @@ class StudentStaffDashboardController extends Controller
             'ticket_status' => $registration->ticket?->status,
         ]);
 
-        $upcomingEvents = Event::query()
-            ->where('approval_status', 'approved')
-            ->whereIn('status', ['published', 'ongoing'])
-            ->whereIn('visibility', ['public', 'uitm_only'])
+        $upcomingEvents = $discovery->queryFor($user)
             ->where('start_datetime', '>=', now())
             ->orderBy('start_datetime')
             ->limit(12)
@@ -56,11 +57,12 @@ class StudentStaffDashboardController extends Controller
             ->values();
 
         $attendanceHistory = Attendance::query()
-            ->with(['ticket.registration.event'])
+            ->with([
+                'ticket.registration.event' => fn ($query) => $discovery->applyTo($query->getQuery(), $user),
+            ])
             ->whereHas('ticket.registration', fn ($query) => $query
                 ->where('user_id', $user->id)
-                ->whereHas('event', fn ($eventQuery) => $eventQuery
-                    ->whereIn('visibility', ['public', 'uitm_only'])))
+                ->whereHas('event', fn ($eventQuery) => $discovery->applyTo($eventQuery, $user)))
             ->latest('checked_in_at')
             ->get()
             ->map(fn (Attendance $attendance): object => (object) [
@@ -71,9 +73,9 @@ class StudentStaffDashboardController extends Controller
             ]);
 
         $savedEvents = Bookmark::query()
-            ->with('event')
+            ->with(['event' => fn ($query) => $discovery->applyTo($query->getQuery(), $user)])
             ->where('user_id', $user->id)
-            ->whereHas('event', fn ($query) => $query->whereIn('visibility', ['public', 'uitm_only']))
+            ->whereHas('event', fn ($query) => $discovery->applyTo($query, $user))
             ->latest()
             ->get()
             ->map(fn (Bookmark $bookmark): object => (object) [
@@ -114,13 +116,9 @@ class StudentStaffDashboardController extends Controller
         ]);
     }
 
-    public function toggleSave(Request $request, int $event): RedirectResponse
+    public function toggleSave(Request $request, EventDiscoveryService $discovery, int $event): RedirectResponse
     {
-        Event::query()
-            ->where('approval_status', 'approved')
-            ->whereIn('status', ['published', 'ongoing'])
-            ->whereIn('visibility', ['public', 'uitm_only'])
-            ->findOrFail($event);
+        $discovery->queryFor($request->user())->whereKey($event)->firstOrFail();
 
         $bookmark = Bookmark::query()
             ->where('user_id', $request->user()->id)

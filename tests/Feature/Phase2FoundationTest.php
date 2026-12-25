@@ -268,7 +268,11 @@ class Phase2FoundationTest extends TestCase
 
     public function test_student_dashboard_and_bookmarks_exclude_branch_only_events(): void
     {
-        $student = $this->userWithRole('uitm_student', ['user_type' => 'student']);
+        $student = $this->userWithRole('uitm_student', [
+            'email' => 'visibility@student.uitm.edu.my',
+            'email_verified_at' => now(),
+            'user_type' => 'student',
+        ]);
         $publicEvent = EventFactory::new()->publishedApproved()->create([
             'title' => 'Visible public event',
             'visibility' => 'public',
