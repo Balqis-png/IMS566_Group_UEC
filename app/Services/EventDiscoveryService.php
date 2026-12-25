@@ -31,16 +31,20 @@ class EventDiscoveryService
      */
     public function applyTo(Builder $query, ?User $viewer = null): Builder
     {
-        $visibilityValues = ['public'];
-
-        if ($this->canDiscoverUitmOnly($viewer)) {
-            $visibilityValues[] = 'uitm_only';
-        }
-
         return $query
             ->where('events.approval_status', 'approved')
             ->whereIn('events.status', self::DISCOVERABLE_LIFECYCLE_STATUSES)
-            ->whereIn('events.visibility', $visibilityValues);
+            ->whereIn('events.visibility', $this->allowedVisibilityValues($viewer));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function allowedVisibilityValues(?User $viewer = null): array
+    {
+        return $this->canDiscoverUitmOnly($viewer)
+            ? ['public', 'uitm_only']
+            : ['public'];
     }
 
     private function canDiscoverUitmOnly(?User $viewer): bool

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Campus;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\EventImage;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PublicEventController extends Controller
@@ -60,43 +62,173 @@ class PublicEventController extends Controller
 
     public function index(Request $request, EventDiscoveryService $discovery, EventTimezoneService $timezones): View
     {
+        $viewer = $request->user();
+        $allowedVisibilities = $discovery->allowedVisibilityValues($viewer);
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'category' => ['nullable', 'string', 'max:100'],
-            'state' => ['nullable', 'string', 'max:10'],
+            'category' => ['nullable', 'string', 'max:100', Rule::exists('event_categories', 'slug')],
+            'state' => ['nullable', 'string', 'max:10', Rule::exists('states', 'code')],
+            'campus_id' => ['nullable', 'integer', Rule::exists('campuses', 'id')],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            'period' => ['nullable', Rule::in(['all', 'upcoming', 'past'])],
+            'visibility' => ['nullable', Rule::in($allowedVisibilities)],
+            'sort' => ['nullable', Rule::in(['upcoming', 'recent', 'date_asc', 'date_desc'])],
         ]);
 
-        $viewer = $request->user();
-        $searchTerm = trim($validated['q'] ?? '');
-        $events = $this->eventCards($discovery, $viewer)
-            ->when($searchTerm !== '', function (Builder $query) use ($searchTerm): Builder {
-                $searchPattern = '%'.$searchTerm.'%';
+        $filters = [
+            'q' => Str::squish($validated['q'] ?? ''),
+            'category' => $validated['category'] ?? '',
+            'state' => $validated['state'] ?? '',
+            'campus_id' => $validated['campus_id'] ?? '',
+            'date_from' => $validated['date_from'] ?? '',
+            'date_to' => $validated['date_to'] ?? '',
+            'period' => $validated['period'] ?? 'all',
+            'visibility' => $validated['visibility'] ?? '',
+            'sort' => $validated['sort'] ?? 'upcoming',
+        ];
+        $nowUtc = $timezones->nowUtc();
+        $eventsQuery = $this->eventCards($discovery, $viewer)
+            ->when($filters['q'] !== '', function (Builder $query) use ($filters): Builder {
+                $searchPattern = '%'.$filters['q'].'%';
 
                 return $query->where(function (Builder $searchQuery) use ($searchPattern): void {
                     $searchQuery
                         ->where('events.title', 'like', $searchPattern)
                         ->orWhere('events.description', 'like', $searchPattern)
-                        ->orWhere('events.venue', 'like', $searchPattern);
+                        ->orWhere('events.venue', 'like', $searchPattern)
+                        ->orWhereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery
+                            ->where('event_categories.name', 'like', $searchPattern))
+                        ->orWhereHas('branch', fn (Builder $branchQuery): Builder => $branchQuery
+                            ->where('iprmsa_branches.name', 'like', $searchPattern)
+                            ->orWhereHas('state', fn (Builder $stateQuery): Builder => $stateQuery
+                                ->where('states.name', 'like', $searchPattern)))
+                        ->orWhereHas('campus', fn (Builder $campusQuery): Builder => $campusQuery
+                            ->where('campuses.name', 'like', $searchPattern)
+                            ->orWhere('campuses.city', 'like', $searchPattern));
                 });
             })
-            ->when($validated['category'] ?? null, fn (Builder $query, string $category): Builder => $query
-                ->whereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery->where('slug', $category)))
-            ->when($validated['state'] ?? null, fn (Builder $query, string $stateCode): Builder => $query
-                ->whereHas('branch.state', fn (Builder $stateQuery): Builder => $stateQuery->where('code', $stateCode)))
-            ->orderByRaw('CASE WHEN events.end_datetime >= ? THEN 0 ELSE 1 END', [$timezones->nowUtc()])
-            ->orderBy('events.start_datetime')
-            ->limit(12)
+            ->when($filters['category'] !== '', fn (Builder $query): Builder => $query
+                ->whereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery->where('slug', $filters['category'])))
+            ->when($filters['state'] !== '', fn (Builder $query): Builder => $query
+                ->whereHas('branch.state', fn (Builder $stateQuery): Builder => $stateQuery->where('code', $filters['state'])))
+            ->when($filters['campus_id'] !== '', fn (Builder $query): Builder => $query
+                ->where('events.campus_id', $filters['campus_id']))
+            ->when($filters['date_from'] !== '', fn (Builder $query): Builder => $query
+                ->where('events.start_datetime', '>=', $timezones->malaysiaDateStartAsUtc($filters['date_from'])))
+            ->when($filters['date_to'] !== '', fn (Builder $query): Builder => $query
+                ->where('events.start_datetime', '<', $timezones->malaysiaDateEndExclusiveAsUtc($filters['date_to'])))
+            ->when($filters['period'] === 'upcoming', fn (Builder $query): Builder => $query
+                ->whereIn('events.status', ['published', 'ongoing'])
+                ->where('events.end_datetime', '>=', $nowUtc))
+            ->when($filters['period'] === 'past', fn (Builder $query): Builder => $query
+                ->where(fn (Builder $periodQuery): Builder => $periodQuery
+                    ->where('events.end_datetime', '<', $nowUtc)
+                    ->orWhere('events.status', 'completed')))
+            ->when($filters['visibility'] !== '', fn (Builder $query): Builder => $query
+                ->where('events.visibility', $filters['visibility']));
+
+        $events = $this->sortDiscoveryResults($eventsQuery, $filters['sort'], $nowUtc)
+            ->paginate(12)
+            ->withQueryString();
+        $this->prepareEventCards($events->getCollection());
+
+        $categories = $this->categoriesWithDiscoveryCounts($discovery, $viewer);
+        $states = $this->statesWithDiscoveryCounts($discovery, $viewer);
+        $campuses = Campus::query()
+            ->select(['id', 'name', 'state_id'])
+            ->whereHas('events', fn (Builder $query): Builder => $discovery->applyTo($query, $viewer))
+            ->when($filters['state'] !== '', fn (Builder $query): Builder => $query
+                ->whereHas('state', fn (Builder $stateQuery): Builder => $stateQuery->where('code', $filters['state'])))
+            ->withCount([
+                'events as discoverable_events_count' => fn (Builder $query): Builder => $discovery->applyTo($query, $viewer),
+            ])
+            ->orderBy('name')
             ->get();
+        $activeFilters = $this->activeDiscoveryFilters($filters, $categories, $states, $campuses);
 
         return view('public.events.index', [
-            'events' => $this->prepareEventCards($events),
-            'categories' => $this->categoriesWithDiscoveryCounts($discovery, $viewer),
-            'states' => $this->statesWithDiscoveryCounts($discovery, $viewer),
-            'searchTerm' => $searchTerm,
-            'selectedCategory' => $validated['category'] ?? '',
-            'selectedState' => $validated['state'] ?? '',
+            'events' => $events,
+            'categories' => $categories,
+            'states' => $states,
+            'campuses' => $campuses,
+            'filters' => $filters,
+            'activeFilters' => $activeFilters,
+            'allowedVisibilities' => $allowedVisibilities,
             'eventTimezone' => $timezones,
         ]);
+    }
+
+    /**
+     * @param  Builder<Event>  $query
+     * @return Builder<Event>
+     */
+    private function sortDiscoveryResults(Builder $query, string $sort, \DateTimeInterface $nowUtc): Builder
+    {
+        return match ($sort) {
+            'recent' => $query->orderByDesc('events.created_at')->orderByDesc('events.id'),
+            'date_asc' => $query->orderBy('events.start_datetime')->orderBy('events.id'),
+            'date_desc' => $query->orderByDesc('events.start_datetime')->orderByDesc('events.id'),
+            default => $query
+                ->orderByRaw("CASE WHEN events.status IN ('published', 'ongoing') AND events.end_datetime >= ? THEN 0 ELSE 1 END", [$nowUtc])
+                ->orderBy('events.start_datetime')
+                ->orderBy('events.id'),
+        };
+    }
+
+    /**
+     * @param  array{q: string, category: string, state: string, campus_id: int|string, date_from: string, date_to: string, period: string, visibility: string, sort: string}  $filters
+     * @param  Collection<int, EventCategory>  $categories
+     * @param  Collection<int, State>  $states
+     * @param  Collection<int, Campus>  $campuses
+     * @return array<int, array{label: string, value: string}>
+     */
+    private function activeDiscoveryFilters(array $filters, Collection $categories, Collection $states, Collection $campuses): array
+    {
+        $activeFilters = [];
+
+        foreach ([
+            ['q', 'Search', null],
+            ['category', 'Category', $categories],
+            ['state', 'State', $states],
+            ['campus_id', 'Campus', $campuses],
+        ] as [$key, $label, $options]) {
+            if ($filters[$key] === '' || $filters[$key] === null) {
+                continue;
+            }
+
+            $value = match ($key) {
+                'category' => $options->firstWhere('slug', $filters[$key])?->name ?? $filters[$key],
+                'state' => $options->firstWhere('code', $filters[$key])?->name ?? $filters[$key],
+                'campus_id' => $options->firstWhere('id', $filters[$key])?->name ?? (string) $filters[$key],
+                default => (string) $filters[$key],
+            };
+            $activeFilters[] = ['label' => $label, 'value' => $value];
+        }
+
+        foreach (['date_from' => 'From', 'date_to' => 'Through'] as $key => $label) {
+            if ($filters[$key] !== '') {
+                $activeFilters[] = ['label' => 'Date '.$label, 'value' => $filters[$key]];
+            }
+        }
+
+        if ($filters['period'] !== 'all') {
+            $activeFilters[] = ['label' => 'Time', 'value' => ucfirst($filters['period'])];
+        }
+
+        if ($filters['visibility'] !== '') {
+            $activeFilters[] = ['label' => 'Visibility', 'value' => $filters['visibility'] === 'uitm_only' ? 'UiTM Only' : 'Public'];
+        }
+
+        if ($filters['sort'] !== 'upcoming') {
+            $activeFilters[] = ['label' => 'Sort', 'value' => match ($filters['sort']) {
+                'recent' => 'Recently added',
+                'date_asc' => 'Event date: earliest first',
+                'date_desc' => 'Event date: latest first',
+            }];
+        }
+
+        return $activeFilters;
     }
 
     public function show(Request $request, EventDiscoveryService $discovery, EventTimezoneService $timezones, string $id): View

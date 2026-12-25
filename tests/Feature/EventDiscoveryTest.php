@@ -7,6 +7,8 @@ use App\Models\EventImage;
 use App\Models\Role;
 use App\Models\State;
 use App\Models\User;
+use App\Services\EventTimezoneService;
+use Database\Factories\CampusFactory;
 use Database\Factories\EventCategoryFactory;
 use Database\Factories\EventFactory;
 use Database\Factories\IprmsaBranchFactory;
@@ -240,6 +242,302 @@ class EventDiscoveryTest extends TestCase
             ->assertSee('Database Search Hall')
             ->assertDontSee('UiTM Indie Night Fest')
             ->assertDontSee('Southern E-Sports Cup');
+    }
+
+    public function test_keyword_search_matches_category_branch_state_campus_and_keeps_visibility_scope(): void
+    {
+        $category = EventCategoryFactory::new()->create(['name' => 'Needle Category']);
+        $state = StateFactory::new()->create(['name' => 'Needle State', 'code' => 'NDS1']);
+        $branch = IprmsaBranchFactory::new()->create([
+            'name' => 'Needle Branch',
+            'state_id' => $state->id,
+        ]);
+        $campus = CampusFactory::new()->create([
+            'state_id' => $state->id,
+            'name' => 'Needle Campus',
+            'city' => 'Needle City',
+        ]);
+
+        $categoryEvent = $this->publishedEvent('Category indexed event', ['category_id' => $category->id]);
+        $branchEvent = $this->publishedEvent('Branch indexed event', ['branch_id' => $branch->id]);
+        $stateEvent = $this->publishedEvent('State indexed event', ['branch_id' => $branch->id]);
+        $campusEvent = $this->publishedEvent('Campus indexed event', [
+            'branch_id' => $branch->id,
+            'campus_id' => $campus->id,
+        ]);
+        $restrictedEvent = $this->publishedEvent('Needle restricted event', [
+            'visibility' => 'uitm_only',
+            'description' => 'Needle restricted description marker.',
+        ]);
+
+        foreach ([
+            ['Needle Category', $categoryEvent],
+            ['Needle Branch', $branchEvent],
+            ['Needle State', $stateEvent],
+            ['Needle Campus', $campusEvent],
+            ['Needle City', $campusEvent],
+        ] as [$term, $expectedEvent]) {
+            $this->get(route('events.index', ['q' => $term]))
+                ->assertOk()
+                ->assertSee($expectedEvent->title);
+        }
+
+        $this->get(route('events.index', ['q' => 'Needle restricted']))
+            ->assertOk()
+            ->assertDontSee($restrictedEvent->title)
+            ->assertDontSee($restrictedEvent->description);
+
+        $this->get(route('events.index', ['q' => "' OR 1=1 --"]))
+            ->assertOk()
+            ->assertViewHas('events', fn ($events): bool => $events->total() === 0);
+    }
+
+    public function test_combined_category_state_campus_and_myt_date_filters_use_inclusive_local_days(): void
+    {
+        $timezones = app(EventTimezoneService::class);
+        $localDate = $timezones->nowMalaysiaTime()->addDays(14)->format('Y-m-d');
+        $category = EventCategoryFactory::new()->create();
+        $state = StateFactory::new()->create(['code' => 'MYT6']);
+        $branch = IprmsaBranchFactory::new()->create(['state_id' => $state->id]);
+        $campus = CampusFactory::new()->create(['state_id' => $state->id]);
+        $startOfDay = $timezones->fromLocalInput($localDate.'T00:00');
+        $endOfDay = $timezones->fromLocalInput($localDate.'T23:59');
+        $nextDay = $timezones->fromLocalInput($timezones->nowMalaysiaTime()->addDays(15)->format('Y-m-d').'T00:00');
+
+        $first = $this->publishedEvent('MYT boundary morning event', [
+            'branch_id' => $branch->id,
+            'category_id' => $category->id,
+            'campus_id' => $campus->id,
+            'start_datetime' => $startOfDay,
+            'end_datetime' => $startOfDay->addHours(2),
+        ]);
+        $last = $this->publishedEvent('MYT boundary evening event', [
+            'branch_id' => $branch->id,
+            'category_id' => $category->id,
+            'campus_id' => $campus->id,
+            'start_datetime' => $endOfDay,
+            'end_datetime' => $endOfDay->addHours(2),
+        ]);
+        $outside = $this->publishedEvent('MYT next-day event', [
+            'branch_id' => $branch->id,
+            'category_id' => $category->id,
+            'campus_id' => $campus->id,
+            'start_datetime' => $nextDay,
+            'end_datetime' => $nextDay->addHours(2),
+        ]);
+
+        $response = $this->get(route('events.index', [
+            'category' => $category->slug,
+            'state' => $state->code,
+            'campus_id' => $campus->id,
+            'date_from' => $localDate,
+            'date_to' => $localDate,
+        ]))->assertOk();
+
+        $response->assertViewHas('events', fn ($events): bool => $events->total() === 2
+            && $events->getCollection()->contains('id', $first->id)
+            && $events->getCollection()->contains('id', $last->id)
+            && $events->getCollection()->doesntContain('id', $outside->id));
+        $response->assertSee($category->name)
+            ->assertSee($state->name)
+            ->assertSee($campus->name);
+    }
+
+    public function test_sort_modes_are_validated_deterministic_and_upcoming_excludes_completed_events(): void
+    {
+        $timezones = app(EventTimezoneService::class);
+        $now = $timezones->nowUtc();
+        $completed = $this->publishedEvent('Completed future fixture', [
+            'status' => 'completed',
+            'start_datetime' => $now->addDays(2),
+            'end_datetime' => $now->addDays(2)->addHours(2),
+            'created_at' => $now->subDay(),
+        ]);
+        $soon = $this->publishedEvent('Soon date fixture', [
+            'start_datetime' => $now->addDays(5),
+            'end_datetime' => $now->addDays(5)->addHours(2),
+            'created_at' => $now->subDays(3),
+        ]);
+        $later = $this->publishedEvent('Later date fixture', [
+            'start_datetime' => $now->addDays(10),
+            'end_datetime' => $now->addDays(10)->addHours(2),
+            'created_at' => $now->subDays(2),
+        ]);
+
+        $recentIds = $this->get(route('events.index', ['sort' => 'recent']))
+            ->assertOk()
+            ->viewData('events')
+            ->getCollection()
+            ->modelKeys();
+        $this->assertSame([$completed->id, $later->id, $soon->id], $recentIds);
+
+        $ascendingIds = $this->get(route('events.index', ['sort' => 'date_asc']))
+            ->assertOk()
+            ->viewData('events')
+            ->getCollection()
+            ->modelKeys();
+        $this->assertSame([$completed->id, $soon->id, $later->id], $ascendingIds);
+
+        $descendingIds = $this->get(route('events.index', ['sort' => 'date_desc']))
+            ->assertOk()
+            ->viewData('events')
+            ->getCollection()
+            ->modelKeys();
+        $this->assertSame([$later->id, $soon->id, $completed->id], $descendingIds);
+
+        $upcoming = $this->get(route('events.index', ['period' => 'upcoming']))
+            ->assertOk()
+            ->viewData('events')
+            ->getCollection()
+            ->modelKeys();
+        $this->assertSame([$soon->id, $later->id], $upcoming);
+
+        $upcomingSort = $this->get(route('events.index', ['sort' => 'upcoming']))
+            ->assertOk()
+            ->viewData('events')
+            ->getCollection()
+            ->modelKeys();
+        $this->assertSame([$soon->id, $later->id, $completed->id], $upcomingSort);
+
+        $this->get(route('events.index', ['sort' => 'unsafe']))
+            ->assertSessionHasErrors('sort');
+    }
+
+    public function test_pagination_is_bounded_and_preserves_all_active_query_parameters(): void
+    {
+        $category = EventCategoryFactory::new()->create();
+        $state = StateFactory::new()->create(['code' => 'PGN1']);
+        $branch = IprmsaBranchFactory::new()->create(['state_id' => $state->id]);
+        $campus = CampusFactory::new()->create(['state_id' => $state->id]);
+        $start = app(EventTimezoneService::class)->nowUtc()->addDays(21);
+
+        EventFactory::new()->count(13)->create([
+            'branch_id' => $branch->id,
+            'category_id' => $category->id,
+            'campus_id' => $campus->id,
+            'title' => 'Pagination discovery fixture',
+            'start_datetime' => $start,
+            'end_datetime' => $start->addHours(2),
+            'visibility' => 'public',
+            'status' => 'published',
+            'approval_status' => 'approved',
+        ]);
+
+        $response = $this->get(route('events.index', [
+            'q' => 'Pagination discovery',
+            'category' => $category->slug,
+            'state' => $state->code,
+            'campus_id' => $campus->id,
+            'sort' => 'recent',
+            'page' => 2,
+        ]))->assertOk();
+        $events = $response->viewData('events');
+
+        $this->assertSame(13, $events->total());
+        $this->assertSame(12, $events->perPage());
+        $this->assertSame(1, $events->count());
+        $this->assertSame(2, $events->currentPage());
+        $this->assertStringContainsString('q=Pagination', $events->url(1));
+        $this->assertStringContainsString('category='.$category->slug, $events->url(1));
+        $this->assertStringContainsString('state='.$state->code, $events->url(1));
+        $this->assertStringContainsString('campus_id='.$campus->id, $events->url(1));
+        $this->assertStringContainsString('sort=recent', $events->url(1));
+    }
+
+    public function test_homepage_category_and_state_cards_link_to_existing_filtered_discovery(): void
+    {
+        $category = EventCategoryFactory::new()->create([
+            'name' => 'Functional category entry',
+            'slug' => 'functional-category-entry',
+        ]);
+        $state = StateFactory::new()->create([
+            'name' => 'Functional state entry',
+            'code' => 'FSE1',
+        ]);
+        $branch = IprmsaBranchFactory::new()->create(['state_id' => $state->id]);
+        $this->publishedEvent('Homepage discovery entry fixture', [
+            'branch_id' => $branch->id,
+            'category_id' => $category->id,
+        ]);
+
+        $response = $this->get(route('home'))->assertOk();
+        $response->assertSee(route('events.index', ['category' => $category->slug]), false);
+        $response->assertSee(route('events.index', ['state' => $state->code]), false);
+        $response->assertViewHas('states', fn ($states): bool => $states->contains('code', $state->code));
+    }
+
+    public function test_visibility_filter_is_available_only_to_verified_uitm_participants_and_counts_stay_scoped(): void
+    {
+        $publicEvent = $this->publishedEvent('Visibility result public');
+        $uitmEvent = $this->publishedEvent('Visibility result UiTM', ['visibility' => 'uitm_only']);
+        $branchEvent = $this->publishedEvent('Visibility result branch', ['visibility' => 'branch_only']);
+
+        $guestResponse = $this->get(route('events.index', ['q' => 'Visibility result']))
+            ->assertOk()
+            ->assertSee($publicEvent->title)
+            ->assertDontSee($uitmEvent->title)
+            ->assertDontSee($branchEvent->title);
+        $this->assertSame(1, $guestResponse->viewData('events')->total());
+        $guestResponse->assertDontSee('id="event-visibility"', false);
+        $this->get(route('events.index', ['visibility' => 'uitm_only']))
+            ->assertSessionHasErrors('visibility');
+
+        $student = $this->userWithRole('uitm_student', [
+            'email' => 'discovery@student.uitm.edu.my',
+            'email_verified_at' => now(),
+            'is_active' => true,
+        ]);
+        $studentResponse = $this->actingAs($student)
+            ->get(route('events.index', ['q' => 'Visibility result']))
+            ->assertOk()
+            ->assertSee($publicEvent->title)
+            ->assertSee($uitmEvent->title)
+            ->assertDontSee($branchEvent->title)
+            ->assertSee('id="event-visibility"', false);
+        $this->assertSame(2, $studentResponse->viewData('events')->total());
+
+        $this->get(route('events.index', ['visibility' => 'branch_only']))
+            ->assertSessionHasErrors('visibility');
+
+        $admin = $this->userWithRole('system_admin', [
+            'email' => 'management@example.test',
+            'email_verified_at' => now(),
+        ]);
+        $adminResponse = $this->actingAs($admin)
+            ->get(route('events.index', ['q' => 'Visibility result']))
+            ->assertOk()
+            ->assertSee($publicEvent->title)
+            ->assertDontSee($uitmEvent->title)
+            ->assertDontSee($branchEvent->title)
+            ->assertDontSee('id="event-visibility"', false);
+        $this->assertSame(1, $adminResponse->viewData('events')->total());
+    }
+
+    public function test_past_period_includes_ended_and_completed_events_but_not_future_events(): void
+    {
+        $timezones = app(EventTimezoneService::class);
+        $now = $timezones->nowUtc();
+        $endedPublished = $this->publishedEvent('Ended published event', [
+            'start_datetime' => $now->subDays(3),
+            'end_datetime' => $now->subDays(3)->addHours(2),
+        ]);
+        $completed = $this->publishedEvent('Past completed event', [
+            'status' => 'completed',
+            'start_datetime' => $now->subDays(2),
+            'end_datetime' => $now->subDays(2)->addHours(2),
+        ]);
+        $upcoming = $this->publishedEvent('Future event outside past period', [
+            'start_datetime' => $now->addDays(2),
+            'end_datetime' => $now->addDays(2)->addHours(2),
+        ]);
+
+        $response = $this->get(route('events.index', ['period' => 'past']))->assertOk();
+        $events = $response->viewData('events');
+
+        $this->assertSame(2, $events->total());
+        $this->assertTrue($events->getCollection()->contains('id', $endedPublished->id));
+        $this->assertTrue($events->getCollection()->contains('id', $completed->id));
+        $this->assertFalse($events->getCollection()->contains('id', $upcoming->id));
     }
 
     public function test_featured_event_is_excluded_from_upcoming_and_empty_state_says_additional(): void

@@ -1396,7 +1396,7 @@ body {
 
 .uec-event-search-form {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(170px, 0.42fr) minmax(170px, 0.42fr) auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: end;
     gap: 0.8rem;
     margin-bottom: 2.25rem;
@@ -1404,6 +1404,10 @@ body {
     border: 1px solid var(--uec-border);
     border-radius: 1rem;
     background: var(--uec-card);
+}
+
+.uec-event-search-field {
+    grid-column: span 2;
 }
 
 .uec-event-search-field,
@@ -1421,12 +1425,29 @@ body {
 }
 
 .uec-event-search-field input,
-.uec-event-filter-field select {
+.uec-event-filter-field select,
+.uec-event-filter-field input {
     width: 100%;
+    min-height: 44px;
     padding: 0 0.75rem;
     border-color: var(--uec-border);
+    border-radius: 0.65rem;
     background: var(--uec-bg);
     color: var(--uec-text);
+}
+
+.uec-event-search-form .uec-event-filter-field input[type="date"] {
+    height: 44px;
+    border: 1px solid var(--uec-border);
+    color-scheme: light;
+}
+
+.uec-event-search-form .uec-event-filter-field input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 1;
+}
+
+[data-theme="dark"] .uec-event-search-form .uec-event-filter-field input[type="date"] {
+    color-scheme: dark;
 }
 
 .uec-filter-submit {
@@ -1439,6 +1460,28 @@ body {
     color: var(--uec-muted);
     font-size: 0.78rem;
     font-weight: 700;
+}
+
+.uec-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.uec-active-filter {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--uec-border);
+    border-radius: 999px;
+    background: var(--uec-card);
+    color: var(--uec-text);
+    font-size: 0.78rem;
+}
+
+.uec-active-filter strong {
+    color: var(--uec-muted);
 }
 
 .uec-search-results {
@@ -1559,6 +1602,10 @@ body {
     .uec-event-search-form {
         grid-template-columns: minmax(0, 1fr) minmax(150px, 0.6fr);
     }
+
+    .uec-event-search-field {
+        grid-column: span 2;
+    }
 }
 
 @media (max-width: 575.98px) {
@@ -1644,6 +1691,10 @@ body {
     .uec-event-search-form {
         grid-template-columns: minmax(0, 1fr);
         padding: 0.8rem;
+    }
+
+    .uec-event-search-field {
+        grid-column: auto;
     }
 
     .uec-filter-submit {
