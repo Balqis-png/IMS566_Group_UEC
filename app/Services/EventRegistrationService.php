@@ -15,6 +15,7 @@ class EventRegistrationService
     public function __construct(
         private EventDiscoveryService $discovery,
         private EventTimezoneService $timezones,
+        private TicketService $tickets,
     ) {}
 
     public function participantTypeFor(?User $user): ?string
@@ -106,7 +107,7 @@ class EventRegistrationService
         ];
 
         try {
-            return DB::transaction(function () use ($event, $user, $attributes, $participantEmail): Registration {
+            return DB::transaction(function () use ($event, $user, $attributes, $participantEmail, $participantType): Registration {
                 $lockedEvent = $this->registrationEvent($event->id, $user, lock: true);
                 $this->ensureRegistrationOpen($lockedEvent);
 
@@ -141,6 +142,15 @@ class EventRegistrationService
                     ]);
                 }
 
+                if ($registration !== null && (
+                    $registration->ticket()->where('status', 'used')->exists()
+                    || $registration->ticket()->whereHas('attendance')->exists()
+                )) {
+                    throw ValidationException::withMessages([
+                        'participant_email' => 'A registration with check-in history cannot be reactivated.',
+                    ]);
+                }
+
                 if ($lockedEvent->capacity !== null) {
                     $confirmedRegistrationIds = $lockedEvent->registrations()
                         ->where('status', 'confirmed')
@@ -161,10 +171,15 @@ class EventRegistrationService
                     $registration->fill($attributes);
                     $registration->save();
 
+                    $this->tickets->issueForConfirmedRegistration($lockedEvent, $registration, $participantType);
+
                     return $registration;
                 }
 
-                return $lockedEvent->registrations()->create($attributes);
+                $registration = $lockedEvent->registrations()->create($attributes);
+                $this->tickets->issueForConfirmedRegistration($lockedEvent, $registration, $participantType);
+
+                return $registration;
             }, attempts: 3);
         } catch (QueryException $exception) {
             if (! $this->isUniqueConstraintViolation($exception)) {

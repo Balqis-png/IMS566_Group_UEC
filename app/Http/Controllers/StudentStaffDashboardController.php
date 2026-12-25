@@ -31,6 +31,7 @@ class StudentStaffDashboardController extends Controller
 
         $registeredEvents = $registrations->map(fn (Registration $registration): object => (object) [
             'id' => $registration->event->id,
+            'registration_id' => $registration->id,
             'title' => $registration->event->title,
             'start_at' => $registration->event->start_datetime,
             'location' => $registration->event->venue,
@@ -53,8 +54,7 @@ class StudentStaffDashboardController extends Controller
 
         $qrTickets = $registeredEvents
             ->filter(fn (object $registration): bool => $registration->registration_status === 'confirmed'
-                && $registration->ticket_code !== null
-                && $registration->ticket_status === 'valid')
+                && $registration->ticket_code !== null)
             ->values();
 
         $attendanceHistory = Attendance::query()

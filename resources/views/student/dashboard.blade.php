@@ -123,15 +123,13 @@
         <div class="tab-pane fade" id="tab-tickets">
             <div class="row g-3">
                 @forelse($qrTickets as $ticket)
-                    @php $code = $ticket->ticket_code ?: ('UEC-' . $ticket->id . '-' . $user->id); @endphp
                     <div class="col-md-4">
                         <div class="card p-3 text-center">
                             <h3 class="h6 mb-1">{{ $ticket->title }}</h3>
                             <div class="text-muted small mb-2">{{ $eventTimezone->formatForUser($ticket->start_at, 'd M Y') }}</div>
-                            <img class="mx-auto my-2" width="160" height="160"
-                                 src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ urlencode($code) }}"
-                                 alt="QR Ticket {{ $code }}">
-                            <div class="small font-monospace">{{ $code }}</div>
+                            <span class="badge {{ $ticket->ticket_status === 'valid' ? 'text-bg-success' : ($ticket->ticket_status === 'used' ? 'text-bg-primary' : 'text-bg-secondary') }} align-self-center mb-2">{{ str($ticket->ticket_status)->title() }}</span>
+                            <div class="small font-monospace">{{ $ticket->ticket_code }}</div>
+                            <a class="btn btn-uec-accent btn-sm mt-3 align-self-center" href="{{ route('tickets.participant.show', $ticket->registration_id) }}">View Ticket</a>
                         </div>
                     </div>
                 @empty

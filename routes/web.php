@@ -5,11 +5,13 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\StaffLoginController;
 use App\Http\Controllers\Branch\BranchDashboardController;
 use App\Http\Controllers\Branch\EventSubmissionController;
+use App\Http\Controllers\EventAttendanceController;
 use App\Http\Controllers\EventImageController;
 use App\Http\Controllers\EventRegistrationController;
 use App\Http\Controllers\Management\EventManagementController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\StudentStaffDashboardController;
+use App\Http\Controllers\TicketController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +27,9 @@ Route::get('/events/{id}', [PublicEventController::class, 'show'])
 Route::post('/events/{id}/registrations', [EventRegistrationController::class, 'store'])
     ->whereNumber('id')
     ->name('events.registrations.store');
+
+Route::middleware('guest')->get('/guest/ticket', [TicketController::class, 'showGuest'])
+    ->name('tickets.guest.show');
 
 Route::get('/event-images/{eventImage}', [EventImageController::class, 'show'])
     ->whereNumber('eventImage')
@@ -57,6 +62,9 @@ Route::middleware(['auth', 'role:system_admin'])
         Route::get('/events/{id}/registrations', [EventRegistrationController::class, 'adminIndex'])
             ->whereNumber('id')
             ->name('events.registrations.index');
+        Route::get('/events/{id}/attendance', [EventAttendanceController::class, 'adminIndex'])
+            ->whereNumber('id')
+            ->name('events.attendance.index');
         Route::get('/events/{id}', [EventManagementController::class, 'adminShow'])->whereNumber('id')->name('events.show');
         Route::post('/settings', [AdminDashboardController::class, 'updateSettings'])->name('settings.update');
     });
@@ -71,6 +79,20 @@ Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff', 'branc
         Route::get('/events/{id}/registrations', [EventRegistrationController::class, 'branchIndex'])
             ->whereNumber('id')
             ->name('events.registrations.index');
+        Route::get('/events/{id}/attendance', [EventAttendanceController::class, 'branchIndex'])
+            ->whereNumber('id')
+            ->name('events.attendance.index');
+        Route::get('/events/{id}/attendance/scanner', [EventAttendanceController::class, 'scanner'])
+            ->whereNumber('id')
+            ->name('events.attendance.scanner');
+        Route::post('/events/{id}/attendance/scan', [EventAttendanceController::class, 'scan'])
+            ->whereNumber('id')
+            ->middleware('throttle:30,1')
+            ->name('events.attendance.scan');
+        Route::post('/events/{id}/attendance/manual/{registration}', [EventAttendanceController::class, 'manual'])
+            ->whereNumber(['id', 'registration'])
+            ->middleware('throttle:60,1')
+            ->name('events.attendance.manual');
         Route::get('/events/create', [EventSubmissionController::class, 'create'])->name('events.create');
         Route::get('/events/{id}', [EventManagementController::class, 'branchShow'])->whereNumber('id')->name('events.show');
         Route::get('/events/{id}/edit', [EventSubmissionController::class, 'edit'])->whereNumber('id')->name('events.edit');
@@ -97,5 +119,11 @@ Route::middleware(['auth', 'role:uitm_student,uitm_staff'])
         Route::post('/my/registrations/{registration}/cancel', [EventRegistrationController::class, 'cancel'])
             ->whereNumber('registration')
             ->name('registrations.cancel');
+        Route::get('/my/registrations/{registration}/ticket', [TicketController::class, 'showParticipant'])
+            ->whereNumber('registration')
+            ->name('tickets.participant.show');
+        Route::post('/my/registrations/{registration}/ticket', [TicketController::class, 'issueParticipant'])
+            ->whereNumber('registration')
+            ->name('tickets.participant.issue');
         Route::post('/events/{event}/save', [StudentStaffDashboardController::class, 'toggleSave'])->name('events.save');
     });

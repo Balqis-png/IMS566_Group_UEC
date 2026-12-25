@@ -1615,6 +1615,218 @@ body {
     color: #FF828A;
 }
 
+.uec-ticket-page,
+.uec-attendance-page {
+    color: var(--uec-text);
+}
+
+.uec-ticket-page .card,
+.uec-attendance-page .card {
+    color: var(--uec-text);
+    background: var(--uec-card);
+    border-color: var(--uec-border);
+}
+
+.uec-ticket-back,
+.uec-attendance-page a:not(.btn) {
+    color: var(--uec-text);
+    text-decoration-color: var(--uec-accent);
+    text-underline-offset: 0.18em;
+}
+
+.uec-ticket-kicker {
+    color: var(--uec-text);
+    font-weight: 800;
+}
+
+.uec-ticket-secondary,
+.uec-attendance-secondary {
+    color: var(--uec-muted);
+}
+
+.uec-ticket-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.uec-ticket-qr-section {
+    text-align: center;
+}
+
+.uec-ticket-qr-frame {
+    display: inline-flex;
+    min-width: 18rem;
+    min-height: 18rem;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    border: 1px solid #D4D4D8;
+    border-radius: 1rem;
+    background: #FFFFFF;
+}
+
+.uec-ticket-qr-frame svg {
+    display: block;
+    width: min(100%, 16rem);
+    height: auto;
+    background: #FFFFFF;
+    shape-rendering: crispEdges;
+}
+
+.uec-ticket-attendance {
+    padding: 1rem;
+    border: 1px solid var(--uec-border);
+    border-radius: 0.75rem;
+    background: var(--uec-bg);
+}
+
+.uec-ticket-instructions {
+    color: var(--uec-muted);
+}
+
+.btn-uec-ticket-secondary {
+    min-height: 2.5rem;
+    border: 2px solid var(--uec-primary);
+    background: transparent;
+    color: var(--uec-primary);
+    font-weight: 700;
+}
+
+.btn-uec-ticket-secondary:hover {
+    border-color: var(--uec-primary);
+    background: var(--uec-primary);
+    color: #FFFFFF;
+}
+
+[data-theme="dark"] .btn-uec-ticket-secondary {
+    border-color: #D4D4D8;
+    color: #FAFAFA;
+}
+
+[data-theme="dark"] .btn-uec-ticket-secondary:hover {
+    border-color: #FAFAFA;
+    background: #FAFAFA;
+    color: #18181B;
+}
+
+.btn-uec-ticket-secondary:focus-visible {
+    outline: 2px solid var(--uec-primary);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px rgba(196, 240, 68, 0.65);
+}
+
+[data-theme="dark"] .btn-uec-ticket-secondary:focus-visible {
+    outline-color: var(--uec-accent);
+}
+
+.uec-scanner-frame {
+    position: relative;
+    display: grid;
+    min-height: 18rem;
+    place-items: center;
+    overflow: hidden;
+    border: 2px solid var(--uec-border);
+    border-radius: 1rem;
+    background: #18181B;
+}
+
+.uec-scanner-frame video {
+    display: block;
+    width: 100%;
+    max-height: 65vh;
+    object-fit: cover;
+}
+
+.uec-scanner-frame video[hidden] {
+    display: none;
+}
+
+.uec-scanner-frame [data-scanner-placeholder] {
+    padding: 1rem;
+    color: #FFFFFF;
+    text-align: center;
+}
+
+.uec-scanner-feedback {
+    color: var(--uec-text);
+    font-weight: 600;
+}
+
+.uec-attendance-page .table {
+    --bs-table-bg: var(--uec-card);
+    --bs-table-color: var(--uec-text);
+    --bs-table-border-color: var(--uec-border);
+}
+
+[data-theme="dark"] .uec-attendance-page .form-control,
+[data-theme="dark"] .uec-attendance-page .form-select {
+    color-scheme: dark;
+    color: var(--uec-text);
+    background-color: var(--uec-card);
+    border-color: #6B6B74;
+}
+
+[data-theme="dark"] .uec-attendance-page .form-control::placeholder {
+    color: var(--uec-muted);
+    opacity: 1;
+}
+
+@media (max-width: 575.98px) {
+    .uec-ticket-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .uec-ticket-qr-frame {
+        min-width: min(100%, 18rem);
+        min-height: 16rem;
+    }
+
+    .uec-scanner-frame {
+        min-height: 14rem;
+    }
+}
+
+@media print {
+    body {
+        background: #FFFFFF !important;
+        color: #18181B !important;
+    }
+
+    .uec-navbar,
+    .uec-drawer,
+    #uecDrawerOverlay,
+    .uec-footer,
+    .uec-ticket-back,
+    .uec-ticket-actions {
+        display: none !important;
+    }
+
+    .uec-ticket-page {
+        width: 100%;
+        max-width: none !important;
+        margin: 0;
+        padding: 0 !important;
+    }
+
+    .uec-digital-ticket {
+        border: 1px solid #A1A1AA !important;
+        box-shadow: none !important;
+    }
+
+    .uec-ticket-qr-frame {
+        border-color: #D4D4D8 !important;
+        background: #FFFFFF !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .uec-ticket-page .uec-ticket-secondary,
+    .uec-ticket-instructions {
+        color: #52525B !important;
+    }
+}
+
 .uec-registration-page .uec-registration-secondary {
     color: var(--uec-muted);
 }

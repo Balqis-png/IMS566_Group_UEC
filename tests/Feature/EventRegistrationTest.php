@@ -42,7 +42,8 @@ class EventRegistrationTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Your registration is confirmed.')
-            ->assertDontSee('participant-name');
+            ->assertSee('data-ticket-qr', false)
+            ->assertDontSee('name="participant_name"', false);
         $this->assertDatabaseHas('registrations', [
             'event_id' => $event->id,
             'user_id' => null,
@@ -53,7 +54,7 @@ class EventRegistrationTest extends TestCase
             'status' => 'confirmed',
             'uitm_id' => null,
         ]);
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseCount('tickets', 1);
     }
 
     public function test_verified_students_and_staff_register_using_account_identity(): void
@@ -98,6 +99,12 @@ class EventRegistrationTest extends TestCase
                 'status' => 'confirmed',
             ]);
             $this->assertDatabaseMissing('registrations', ['event_id' => $event->id, 'participant_email' => 'attacker@example.test']);
+            $registration = Registration::query()->where('event_id', $event->id)->where('user_id', $user->id)->firstOrFail();
+            $this->assertDatabaseHas('tickets', ['registration_id' => $registration->id, 'status' => 'valid']);
+            $this->get(route('tickets.participant.show', $registration))
+                ->assertOk()
+                ->assertSee('data-ticket-qr', false)
+                ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
         }
     }
 
@@ -225,7 +232,7 @@ class EventRegistrationTest extends TestCase
         $this->registration($event, ['participant_email' => 'cancelled@example.test', 'status' => 'cancelled']);
 
         $this->post(route('events.registrations.store', $event), $this->guestDetails('open@example.test'))
-            ->assertRedirect(route('events.show', $event));
+            ->assertRedirect(route('tickets.guest.show'));
         $this->assertDatabaseHas('registrations', ['event_id' => $event->id, 'participant_email' => 'open@example.test', 'status' => 'confirmed']);
 
         $fullEvent = $this->publishedEvent(['capacity' => 1]);
@@ -242,7 +249,7 @@ class EventRegistrationTest extends TestCase
     {
         $event = $this->publishedEvent();
         $details = $this->guestDetails('same.person@example.test');
-        $this->post(route('events.registrations.store', $event), $details)->assertRedirect(route('events.show', $event));
+        $this->post(route('events.registrations.store', $event), $details)->assertRedirect(route('tickets.guest.show'));
         $registration = Registration::query()->where('event_id', $event->id)->firstOrFail();
 
         $this->from(route('events.show', $event))

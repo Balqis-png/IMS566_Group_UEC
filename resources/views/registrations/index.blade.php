@@ -44,6 +44,14 @@
 
                 <div class="d-flex flex-wrap gap-2 mt-3">
                     <a href="{{ route('events.show', $registration->event) }}" class="btn btn-uec-registration-secondary btn-sm">View Event</a>
+                    @if ($registration->ticket)
+                        <a href="{{ route('tickets.participant.show', $registration) }}" class="btn btn-uec-registration-secondary btn-sm">View Ticket</a>
+                    @elseif ($registration->status === 'confirmed' && $registration->event->approval_status === 'approved' && in_array($registration->event->status, ['published', 'ongoing'], true) && in_array($registration->event->visibility, ['public', 'uitm_only'], true))
+                        <form method="POST" action="{{ route('tickets.participant.issue', $registration) }}">
+                            @csrf
+                            <button type="submit" class="btn btn-uec-registration-primary btn-sm">Get Ticket</button>
+                        </form>
+                    @endif
                     @if ($registration->can_manage_registration)
                         <a href="{{ route('registrations.edit', $registration) }}" class="btn btn-uec-registration-primary btn-sm">Edit Registration</a>
                         <form method="POST" action="{{ route('registrations.cancel', $registration) }}" data-confirm-action data-confirm-message="Cancel your registration for ‘{{ $registration->event->title }}’?">

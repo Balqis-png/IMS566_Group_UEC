@@ -8,6 +8,7 @@ use App\Services\EventDiscoveryService;
 use App\Services\EventManagementService;
 use App\Services\EventRegistrationService;
 use App\Services\EventTimezoneService;
+use App\Services\TicketService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,8 @@ class EventRegistrationController extends Controller
         Request $request,
         int $id,
         EventDiscoveryService $discovery,
-        EventRegistrationService $registrations
+        EventRegistrationService $registrations,
+        TicketService $tickets,
     ): RedirectResponse {
         $user = $request->user();
 
@@ -46,12 +48,14 @@ class EventRegistrationController extends Controller
             ]);
 
         $event = $discovery->queryFor($user)->whereKey($id)->firstOrFail();
-        $registrations->register($event, $user, $details);
+        $registration = $registrations->register($event, $user, $details);
 
         if ($user === null) {
+            $tickets->grantGuestSessionAccess($request->session(), $registration);
+
             return redirect()
-                ->route('events.show', $event)
-                ->with('registration_status', 'Your registration is confirmed. Please keep the event details for your records.');
+                ->route('tickets.guest.show')
+                ->with('status', 'Your registration is confirmed. Your ticket is ready.');
         }
 
         return redirect()
@@ -67,7 +71,7 @@ class EventRegistrationController extends Controller
         $registrations = Registration::query()
             ->where('user_id', $user->id)
             ->whereHas('event', fn (Builder $query): Builder => $discovery->applyTo($query, $user))
-            ->with(['event:id,title,slug,start_datetime,end_datetime,venue,visibility,status'])
+            ->with(['event:id,title,slug,start_datetime,end_datetime,venue,visibility,status,approval_status', 'ticket.attendance'])
             ->orderByDesc('registered_at')
             ->orderByDesc('id')
             ->paginate(12);

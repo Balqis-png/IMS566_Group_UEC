@@ -7,6 +7,185 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    document.querySelectorAll('[data-print-ticket]').forEach((button) => {
+        button.addEventListener('click', () => window.print());
+    });
+
+    const ticketQr = document.querySelector('[data-ticket-qr]');
+
+    if (ticketQr instanceof HTMLElement) {
+        const payload = ticketQr.dataset.qrPayload;
+
+        if (payload) {
+            Promise.all([import('@zxing/browser'), import('@zxing/library')])
+                .then(([{ BrowserQRCodeSvgWriter }, { EncodeHintType, QRCodeDecoderErrorCorrectionLevel }]) => {
+                    const hints = new Map();
+                    hints.set(EncodeHintType.ERROR_CORRECTION, QRCodeDecoderErrorCorrectionLevel.H);
+                    hints.set(EncodeHintType.MARGIN, 4);
+
+                    const qr = new BrowserQRCodeSvgWriter().write(payload, 320, 320, hints);
+                    qr.setAttribute('role', 'img');
+                    qr.setAttribute('aria-label', 'Scannable UEC ticket credential');
+                    ticketQr.replaceChildren(qr);
+                })
+                .catch(() => {
+                    ticketQr.textContent = 'The QR code could not be displayed. Refresh the page or use the printed ticket code with an organizer.';
+                });
+        }
+    }
+
+    const scanner = document.querySelector('[data-qr-scanner]');
+
+    if (scanner instanceof HTMLElement) {
+        const video = scanner.querySelector('[data-scanner-video]');
+        const placeholder = scanner.querySelector('[data-scanner-placeholder]');
+        const feedback = scanner.querySelector('[data-scanner-feedback]');
+        const startButton = scanner.querySelector('[data-scanner-start]');
+        const stopButton = scanner.querySelector('[data-scanner-stop]');
+        let controls = null;
+        let scanPending = false;
+
+        const stopCamera = () => {
+            controls?.stop();
+            controls = null;
+
+            if (video instanceof HTMLVideoElement && video.srcObject instanceof MediaStream) {
+                video.srcObject.getTracks().forEach((track) => track.stop());
+                video.srcObject = null;
+                video.hidden = true;
+            }
+
+            if (placeholder instanceof HTMLElement) {
+                placeholder.hidden = false;
+            }
+
+            if (stopButton instanceof HTMLButtonElement) {
+                stopButton.hidden = true;
+            }
+        };
+
+        if (startButton instanceof HTMLButtonElement && video instanceof HTMLVideoElement) {
+            startButton.addEventListener('click', async () => {
+                if (scanPending || startButton.disabled) {
+                    return;
+                }
+
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    if (feedback instanceof HTMLElement) {
+                        feedback.textContent = 'Camera scanning is unavailable in this browser. Use Manual Check-In List.';
+                    }
+
+                    return;
+                }
+
+                startButton.disabled = true;
+
+                if (feedback instanceof HTMLElement) {
+                    feedback.textContent = 'Requesting camera access…';
+                }
+
+                try {
+                    const { BrowserQRCodeReader } = await import('@zxing/browser');
+                    const reader = new BrowserQRCodeReader();
+                    video.hidden = false;
+
+                    if (placeholder instanceof HTMLElement) {
+                        placeholder.hidden = true;
+                    }
+
+                    const pendingControls = await reader.decodeFromVideoDevice(undefined, video, (result) => {
+                        if (!result || scanPending) {
+                            return;
+                        }
+
+                        scanPending = true;
+                        controls?.stop();
+
+                        if (feedback instanceof HTMLElement) {
+                            feedback.textContent = 'Ticket detected. Checking it with UEC…';
+                        }
+
+                        fetch(scanner.dataset.checkinUrl, {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            cache: 'no-store',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': scanner.dataset.csrf,
+                            },
+                            body: JSON.stringify({ qr_payload: result.getText() }),
+                        })
+                            .then(async (response) => {
+                                const body = await response.json();
+
+                                if (feedback instanceof HTMLElement) {
+                                    feedback.textContent = body.message || 'The ticket could not be checked in.';
+                                }
+
+                                if (feedback instanceof HTMLElement) {
+                                    feedback.dataset.result = body.status || 'error';
+                                }
+                            })
+                            .catch(() => {
+                                if (feedback instanceof HTMLElement) {
+                                    feedback.textContent = 'The check-in request could not be completed. Please try again.';
+                                }
+                            })
+                            .finally(() => {
+                                scanPending = false;
+                                stopCamera();
+                                startButton.disabled = false;
+                            });
+                    });
+
+                    controls = pendingControls;
+                    if (scanPending) {
+                        controls.stop();
+                    } else {
+                        if (stopButton instanceof HTMLButtonElement) {
+                            stopButton.hidden = false;
+                        }
+
+                        if (feedback instanceof HTMLElement) {
+                            feedback.textContent = 'Camera is ready. Hold a UEC ticket QR code inside the frame.';
+                        }
+                    }
+                } catch {
+                    stopCamera();
+                    startButton.disabled = false;
+
+                    if (feedback instanceof HTMLElement) {
+                        feedback.textContent = 'Camera access was denied or no usable camera was found. Use Manual Check-In List.';
+                    }
+                }
+            });
+        }
+
+        stopButton?.addEventListener('click', () => {
+            stopCamera();
+
+            if (startButton instanceof HTMLButtonElement) {
+                startButton.disabled = false;
+            }
+
+            if (feedback instanceof HTMLElement) {
+                feedback.textContent = 'Camera stopped.';
+            }
+        });
+
+        window.addEventListener('pagehide', stopCamera, { once: true });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopCamera();
+
+                if (startButton instanceof HTMLButtonElement) {
+                    startButton.disabled = false;
+                }
+            }
+        });
+    }
+
     const html = document.documentElement;
     const themeToggleButtons = document.querySelectorAll('[data-theme-toggle]');
     const drawer = document.getElementById('uecDrawer');

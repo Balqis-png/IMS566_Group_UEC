@@ -151,7 +151,10 @@
                     <dd class="col-sm-6">{{ $event->attendance_count }}</dd>
                 </dl>
             </div>
-            <a class="btn btn-outline-dark" href="{{ $isGlobalAdmin ? route('admin.events.registrations.index', $event) : route('branch.events.registrations.index', $event) }}">Manage Registrations</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-dark" href="{{ $isGlobalAdmin ? route('admin.events.registrations.index', $event) : route('branch.events.registrations.index', $event) }}">Manage Registrations</a>
+                <a class="btn btn-outline-dark" href="{{ $isGlobalAdmin ? route('admin.events.attendance.index', $event) : route('branch.events.attendance.index', $event) }}">Manage Attendance</a>
+            </div>
         </div>
     </section>
 
