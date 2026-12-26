@@ -198,6 +198,126 @@ class Phase9CalendarTest extends TestCase
         $this->assertNotSame('new-access', $connection->getRawOriginal('access_token'));
     }
 
+    public function test_expired_google_access_token_is_refreshed_before_event_sync(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'refreshed-access-token',
+                'expires_in' => 3600,
+            ]),
+            'https://www.googleapis.com/calendar/v3/calendars/*/events*' => Http::response(['id' => 'uec-event-id']),
+        ]);
+        $student = $this->userWithRole('uitm_student', ['email' => 'expired-token@student.uitm.edu.my']);
+        $connection = GoogleCalendarConnection::query()->create([
+            'user_id' => $student->id,
+            'google_email' => $student->email,
+            'calendar_id' => 'primary',
+            'access_token' => 'expired-access-token',
+            'refresh_token' => 'valid-refresh-token',
+            'token_expires_at' => now()->subMinute(),
+            'is_sync_enabled' => true,
+        ]);
+        $event = $this->publishedEvent('Expired token refresh event');
+
+        $this->actingAs($student)->post(route('calendar.google.sync', $event))
+            ->assertRedirect(route('calendar.index'))
+            ->assertSessionHas('status');
+
+        $this->assertSame('refreshed-access-token', $connection->refresh()->access_token);
+        $this->assertDatabaseHas('calendar_event_syncs', [
+            'user_id' => $student->id,
+            'event_id' => $event->id,
+            'sync_status' => 'synced',
+        ]);
+        Http::assertSentCount(2);
+    }
+
+    public function test_google_calendar_401_refreshes_access_token_and_retries_once(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'retried-access-token',
+                'expires_in' => 3600,
+            ]),
+            'https://www.googleapis.com/calendar/v3/calendars/*/events*' => Http::sequence()
+                ->push(['error' => 'unauthorized'], 401)
+                ->push(['id' => 'uec-event-id']),
+        ]);
+        $student = $this->userWithRole('uitm_student', ['email' => 'retry-token@student.uitm.edu.my']);
+        $connection = GoogleCalendarConnection::query()->create([
+            'user_id' => $student->id,
+            'google_email' => $student->email,
+            'calendar_id' => 'primary',
+            'access_token' => 'rejected-access-token',
+            'refresh_token' => 'valid-refresh-token',
+            'token_expires_at' => now()->addHour(),
+            'is_sync_enabled' => true,
+        ]);
+        $event = $this->publishedEvent('401 retry calendar event');
+
+        $this->actingAs($student)->post(route('calendar.google.sync', $event))
+            ->assertRedirect(route('calendar.index'))
+            ->assertSessionHas('status');
+
+        $this->assertSame('retried-access-token', $connection->refresh()->access_token);
+        $this->assertDatabaseHas('calendar_event_syncs', [
+            'user_id' => $student->id,
+            'event_id' => $event->id,
+            'sync_status' => 'synced',
+        ]);
+        Http::assertSentCount(3);
+    }
+
+    public function test_revoked_google_refresh_token_can_reconnect_and_recover_sync(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['error' => 'invalid_grant'], 400),
+            'https://www.googleapis.com/calendar/v3/calendars/*/events*' => Http::response(['id' => 'uec-event-id']),
+        ]);
+        $student = $this->userWithRole('uitm_student', ['email' => 'reconnect@student.uitm.edu.my']);
+        $connection = GoogleCalendarConnection::query()->create([
+            'user_id' => $student->id,
+            'google_email' => $student->email,
+            'calendar_id' => 'primary',
+            'access_token' => 'expired-access-token',
+            'refresh_token' => 'revoked-refresh-token',
+            'token_expires_at' => now()->subMinute(),
+            'is_sync_enabled' => true,
+        ]);
+        $event = $this->publishedEvent('Reconnect recovery calendar event');
+
+        $this->actingAs($student)->post(route('calendar.google.sync', $event))
+            ->assertRedirect(route('calendar.index'))
+            ->assertSessionHas('calendar_error', 'Reconnect Google Calendar before syncing this event.');
+        $this->assertFalse($connection->refresh()->is_sync_enabled);
+
+        Socialite::fake('google', SocialiteUser::fake([
+            'email' => $student->email,
+            'verified_email' => true,
+            'token' => 'reconnected-access-token',
+            'refreshToken' => 'reconnected-refresh-token',
+            'expiresIn' => 3600,
+            'approvedScopes' => ['https://www.googleapis.com/auth/calendar.events.owned'],
+        ]));
+        $this->actingAs($student)->get(route('calendar.google.callback'))
+            ->assertRedirect(route('calendar.index'))
+            ->assertSessionHas('status');
+
+        $this->assertTrue($connection->refresh()->is_sync_enabled);
+        $this->actingAs($student)->post(route('calendar.google.sync', $event))
+            ->assertRedirect(route('calendar.index'))
+            ->assertSessionHas('status');
+        $this->assertDatabaseHas('calendar_event_syncs', [
+            'user_id' => $student->id,
+            'event_id' => $event->id,
+            'sync_status' => 'synced',
+        ]);
+        Http::assertSentCount(2);
+    }
+
     public function test_google_calendar_sync_is_idempotent_and_rejects_ineligible_event(): void
     {
         Http::preventStrayRequests();
