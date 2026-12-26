@@ -538,6 +538,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     center: 'title',
                     right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth',
                 },
+                datesSet: (viewInfo) => {
+                    calendarRoot.querySelector('.uec-calendar-shell')?.classList.toggle(
+                        'uec-calendar-list-active',
+                        viewInfo.view.type.startsWith('list'),
+                    );
+                },
                 events: (fetchInfo, successCallback, failureCallback) => {
                     const query = new URLSearchParams({ start: fetchInfo.startStr, end: fetchInfo.endStr });
                     filters.forEach((filter) => {

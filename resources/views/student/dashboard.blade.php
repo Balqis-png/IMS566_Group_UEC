@@ -98,15 +98,18 @@
             <div class="row g-3">
                 @forelse($upcomingEvents as $ev)
                     <div class="col-md-6">
-                        <div class="card p-3 h-100 d-flex justify-content-between">
+                        <div class="card p-3 h-100 d-flex flex-column justify-content-between">
                             <div>
                                 <h3 class="h6 mb-1">{{ $ev->title }}</h3>
                                 <div class="text-muted small mb-2">{{ $eventTimezone->formatForUser($ev->start_at, 'd M Y, h:i A') }} · {{ $ev->location ?? 'UiTM' }}</div>
                             </div>
-                            <form method="POST" action="{{ route('events.save', $ev->id) }}">
-                                @csrf
-                                <button class="btn btn-outline-primary btn-sm">Save / Unsave</button>
-                            </form>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <a class="btn btn-uec-accent btn-sm" href="{{ route('events.show', $ev->id) }}">View Event</a>
+                                <form method="POST" action="{{ route('events.save', $ev->id) }}">
+                                    @csrf
+                                    <button class="btn btn-outline-primary btn-sm" type="submit">Save / Unsave</button>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 @empty

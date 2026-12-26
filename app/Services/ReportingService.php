@@ -146,13 +146,15 @@ class ReportingService
             ->groupBy('registrations.event_id')
             ->pluck('attendance_count', 'event_id');
 
-        $categoryRows = DB::table('events')
-            ->join('event_categories', 'event_categories.id', '=', 'events.category_id')
-            ->whereIn('events.id', $eventIds)
-            ->select('event_categories.name')
-            ->selectRaw('count(*) as events_count')
-            ->groupBy('event_categories.id', 'event_categories.name')
-            ->orderByDesc('events_count')->get();
+        $categoryRows = DB::table('event_categories')
+            ->leftJoin('events', function ($join) use ($eventIds): void {
+                $join->on('events.category_id', '=', 'event_categories.id')
+                    ->whereIn('events.id', $eventIds);
+            })
+            ->select('event_categories.id', 'event_categories.name', 'event_categories.slug')
+            ->selectRaw('count(events.id) as events_count')
+            ->groupBy('event_categories.id', 'event_categories.name', 'event_categories.slug')
+            ->orderBy('event_categories.name')->get();
 
         $approvalRows = (clone $eventQuery)->select('approval_status')
             ->selectRaw('count(*) as events_count')->groupBy('approval_status')->orderBy('approval_status')->get();

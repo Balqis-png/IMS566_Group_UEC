@@ -69,11 +69,11 @@
             <div class="card h-100"><div class="card-body">
                 <h2 id="eventStatusHeading" class="h5">Event lifecycle</h2>
                 <div class="report-chart-wrap"><canvas id="reportEventChart" role="img" aria-label="Event lifecycle totals"></canvas></div>
-                <div class="table-responsive"><table class="table table-sm mb-0"><caption class="visually-hidden">Event lifecycle totals</caption><tbody>
+                <table class="table table-sm mb-0"><caption class="visually-hidden">Event lifecycle totals</caption><tbody>
                     @foreach (['Draft' => 'draft', 'Published' => 'published', 'Ongoing' => 'ongoing', 'Completed' => 'completed', 'Cancelled' => 'cancelled', 'Awaiting review' => 'pending_review'] as $label => $key)
                         <tr><th scope="row">{{ $label }}</th><td class="text-end">{{ number_format($events[$key]) }}</td></tr>
                     @endforeach
-                </tbody></table></div>
+                </tbody></table>
             </div></div>
         </section>
         <section class="col-12 col-xl-6" aria-labelledby="categoryHeading">
@@ -84,9 +84,9 @@
                 @else
                     <p class="text-secondary py-3 mb-0">No categorized events in this date range.</p>
                 @endif
-                <div class="table-responsive"><table class="table table-sm mb-0"><caption class="visually-hidden">Event totals by category</caption><tbody>
+                <table class="table table-sm mb-0"><caption class="visually-hidden">Event totals by category</caption><tbody>
                     @forelse ($categories as $category)<tr><th scope="row">{{ $category->name }}</th><td class="text-end">{{ number_format($category->events_count) }}</td></tr>@empty<tr><td>No category totals yet.</td></tr>@endforelse
-                </tbody></table></div>
+                </tbody></table>
             </div></div>
         </section>
     </div>
@@ -183,27 +183,126 @@
         const styles = getComputedStyle(document.documentElement);
 
         return {
+            primary: styles.getPropertyValue('--uec-primary').trim(),
             accent: styles.getPropertyValue('--uec-accent').trim(),
+            secondary: styles.getPropertyValue('--uec-secondary').trim(),
             text: styles.getPropertyValue('--uec-text').trim(),
             muted: styles.getPropertyValue('--uec-report-muted').trim(),
+            grid: styles.getPropertyValue('--uec-report-grid').trim(),
+            teal: styles.getPropertyValue('--uec-report-teal').trim(),
+            violet: styles.getPropertyValue('--uec-report-violet').trim(),
             card: styles.getPropertyValue('--uec-card').trim(),
             chartPrimary: styles.getPropertyValue('--uec-report-chart-primary').trim(),
         };
     };
     let reportColors = reportThemeColors();
     Chart.defaults.color = reportColors.text;
-    Chart.defaults.borderColor = reportColors.muted;
+    Chart.defaults.borderColor = reportColors.grid;
+    Chart.defaults.font.family = 'Inter, sans-serif';
     const eventCanvas = document.getElementById('reportEventChart');
-    if (eventCanvas) new Chart(eventCanvas, { type: 'bar', data: { labels: ['Draft', 'Published', 'Ongoing', 'Completed', 'Cancelled', 'Awaiting review'], datasets: [{ label: 'Events', data: [{{ $events['draft'] }}, {{ $events['published'] }}, {{ $events['ongoing'] }}, {{ $events['completed'] }}, {{ $events['cancelled'] }}, {{ $events['pending_review'] }}], backgroundColor: reportColors.chartPrimary }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+    if (eventCanvas) new Chart(eventCanvas, {
+        type: 'bar',
+        data: {
+            labels: ['Draft', 'Published', 'Ongoing', 'Completed', 'Cancelled', 'Awaiting review'],
+            datasets: [{
+                label: 'Events',
+                data: [{{ $events['draft'] }}, {{ $events['published'] }}, {{ $events['ongoing'] }}, {{ $events['completed'] }}, {{ $events['cancelled'] }}, {{ $events['pending_review'] }}],
+                backgroundColor: reportColors.accent,
+                borderRadius: 6,
+                borderSkipped: false,
+                borderWidth: 0,
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, border: { display: false } },
+                y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: reportColors.grid }, border: { display: false } },
+            },
+        },
+    });
     const categoryCanvas = document.getElementById('reportCategoryChart');
-    if (categoryCanvas) new Chart(categoryCanvas, { type: 'doughnut', data: { labels: @json($categories->pluck('name')), datasets: [{ data: @json($categories->pluck('events_count')), backgroundColor: [reportColors.chartPrimary, reportColors.muted, '#84CC16', '#A1A1AA', '#65A30D', '#71717A'], borderColor: reportColors.card, borderWidth: 2 }] }, options: { responsive: true, maintainAspectRatio: false } });
+    const reportCategoryRows = @json($categories->map(fn ($category) => ['name' => $category->name, 'slug' => $category->slug, 'events' => (int) $category->events_count])->values());
+    const categoryColorsBySlug = {
+        academic: { light: '#18181B', dark: '#FAFAFA' },
+        career: { light: '#2563EB', dark: '#60A5FA' },
+        workshop: { light: '#15803D', dark: '#4ADE80' },
+        seminar: { light: '#65A30D', dark: '#C4F044' },
+        sports: { light: '#D97706', dark: '#FBBF24' },
+        cultural: { light: '#7C3AED', dark: '#A78BFA' },
+        competition: { light: '#DC2626', dark: '#F87171' },
+        'community-service': { light: '#0F766E', dark: '#2DD4BF' },
+        entertainment: { light: '#DB2777', dark: '#F472B6' },
+        leadership: { light: '#475569', dark: '#94A3B8' },
+    };
+    const categoryChartColors = (categories) => {
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+        const reservedHues = [0, 32, 75, 142, 173, 217, 262, 330];
+        const usedHues = [...reservedHues];
+        const fallbackBySlug = new Map();
+        const unknownSlugs = [...new Set(categories.map((category) => category.slug))]
+            .filter((slug) => !Object.prototype.hasOwnProperty.call(categoryColorsBySlug, slug))
+            .sort();
+
+        unknownSlugs.forEach((slug) => {
+            let hash = 7;
+            for (const character of slug) {
+                hash = ((hash * 31) + character.charCodeAt(0)) >>> 0;
+            }
+
+            let hue = hash % 360;
+            let attempts = 0;
+            while (usedHues.some((usedHue) => {
+                const distance = Math.abs(usedHue - hue);
+                return Math.min(distance, 360 - distance) < 22;
+            }) && attempts < 24) {
+                hue = (hue + 137.508) % 360;
+                attempts += 1;
+            }
+            usedHues.push(hue);
+            fallbackBySlug.set(slug, `hsl(${Math.round(hue)} 68% ${theme === 'dark' ? 64 : 46}%)`);
+        });
+
+        return categories.map((category) => categoryColorsBySlug[category.slug]?.[theme]
+            ?? fallbackBySlug.get(category.slug));
+    };
+    if (categoryCanvas) new Chart(categoryCanvas, {
+        type: 'doughnut',
+        data: {
+            labels: reportCategoryRows.map((category) => category.name),
+            datasets: [{
+                data: reportCategoryRows.map((category) => category.events),
+                backgroundColor: categoryChartColors(reportCategoryRows),
+                borderColor: reportColors.card,
+                borderWidth: 2,
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: (context) => `${context.label}: ${context.raw}`,
+                    },
+                },
+            },
+        },
+    });
 
     @php
         $branchChartRows = $branches->map(function ($branch) use ($branch_options): array {
             $branchOption = $branch_options->firstWhere('id', $branch->id);
 
             return [
-                'state' => $branchOption?->state?->name ?? $branch->code,
+                'stateName' => $branchOption?->state?->name ?? '',
+                'state' => match ($branchOption?->state?->name) {
+                    'Pulau Pinang' => 'P. Pinang',
+                    'Negeri Sembilan' => 'N. Sembilan',
+                    default => $branchOption?->state?->name ?? $branch->code,
+                },
                 'name' => $branch->name,
                 'events' => (int) $branch->events_count,
                 'registrations' => (int) $branch->registrations_count,
@@ -214,11 +313,36 @@
     @endphp
     const branchCanvas = document.getElementById('reportBranchChart');
     const branchChartRows = @json($branchChartRows);
+    const branchChartColorsByState = {
+        Perlis: '#FACC15',
+        Kedah: '#16834B',
+        'Pulau Pinang': '#60BFF0',
+        Perak: '#E5C9A0',
+        Selangor: '#EF3038',
+        'Negeri Sembilan': '#EA761B',
+        Melaka: '#2855D9',
+        Johor: '#14264C',
+        Pahang: '#202124',
+        Terengganu: '#F5F5F0',
+        Kelantan: '#981B42',
+        Sabah: '#159FA8',
+        Sarawak: '#B58A16',
+    };
     if (branchCanvas) new Chart(branchCanvas, {
         type: 'bar',
         data: {
             labels: branchChartRows.map((branch) => branch.state),
-            datasets: [{ label: 'Events', data: branchChartRows.map((branch) => branch.events), backgroundColor: reportColors.chartPrimary }],
+            datasets: [{
+                label: 'Events',
+                data: branchChartRows.map((branch) => branch.events),
+                backgroundColor: branchChartRows.map((branch) => branchChartColorsByState[branch.stateName] ?? reportColors.chartPrimary),
+                borderColor: reportColors.text,
+                borderWidth: 1,
+                borderRadius: 6,
+                borderSkipped: false,
+                barPercentage: 0.72,
+                categoryPercentage: 0.82,
+            }],
         },
         options: {
             indexAxis: 'y',
@@ -243,19 +367,97 @@
                 },
             },
             scales: {
-                x: { beginAtZero: true, ticks: { precision: 0 } },
-                y: { ticks: { autoSkip: false, font: { size: window.innerWidth <= 575 ? 9 : 11 } } },
+                x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: reportColors.grid }, border: { display: false } },
+                y: { ticks: { autoSkip: false, font: { size: window.innerWidth <= 575 ? 10 : 11 } }, grid: { display: false }, border: { display: false } },
+            },
+        },
+        plugins: [{
+            id: 'branchBarValues',
+            afterDatasetsDraw(chart) {
+                const { ctx, chartArea } = chart;
+                const values = chart.data.datasets[0].data;
+
+                ctx.save();
+                ctx.fillStyle = reportColors.text;
+                ctx.font = '600 11px Inter, sans-serif';
+                ctx.textBaseline = 'middle';
+
+                chart.getDatasetMeta(0).data.forEach((bar, index) => {
+                    const label = String(values[index]);
+                    const labelWidth = ctx.measureText(label).width;
+                    const afterBar = bar.x + 7;
+                    const fitsAfterBar = afterBar + labelWidth <= chartArea.right;
+                    const x = fitsAfterBar ? afterBar : bar.x - labelWidth - 7;
+
+                    ctx.textAlign = fitsAfterBar ? 'left' : 'right';
+                    ctx.fillText(label, x, bar.y);
+                });
+
+                ctx.restore();
+            },
+        }],
+    });
+    const trendCanvas = document.getElementById('reportTrendChart');
+    if (trendCanvas) new Chart(trendCanvas, {
+        type: 'line',
+        data: {
+            labels: @json($registration_trend->pluck('event_month')),
+            datasets: [
+                {
+                    label: 'Confirmed registrations',
+                    data: @json($registration_trend->pluck('confirmed_count')),
+                    borderColor: reportColors.accent,
+                    backgroundColor: reportColors.accent,
+                    pointBackgroundColor: reportColors.accent,
+                    pointBorderColor: reportColors.card,
+                    pointBorderWidth: 2,
+                    pointStyle: 'circle',
+                    pointRadius: 3,
+                    pointHoverRadius: 5,
+                    tension: 0.2,
+                },
+                {
+                    label: 'Attendance',
+                    data: @json($attendance_trend->pluck('attendance_count')),
+                    borderColor: reportColors.teal,
+                    backgroundColor: reportColors.teal,
+                    pointBackgroundColor: reportColors.teal,
+                    pointBorderColor: reportColors.card,
+                    pointBorderWidth: 2,
+                    pointStyle: 'triangle',
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    tension: 0.2,
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { display: false }, border: { display: false } },
+                y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: reportColors.grid }, border: { display: false } },
             },
         },
     });
-    const trendCanvas = document.getElementById('reportTrendChart');
-    if (trendCanvas) new Chart(trendCanvas, { type: 'line', data: { labels: @json($registration_trend->pluck('event_month')), datasets: [{ label: 'Confirmed registrations', data: @json($registration_trend->pluck('confirmed_count')), borderColor: reportColors.chartPrimary, backgroundColor: reportColors.chartPrimary, tension: .2 }, { label: 'Attendance', data: @json($attendance_trend->pluck('attendance_count')), borderColor: reportColors.muted, backgroundColor: reportColors.muted, tension: .2 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
     const methodsCanvas = document.getElementById('reportAttendanceMethodChart');
-    if (methodsCanvas) new Chart(methodsCanvas, { type: 'doughnut', data: { labels: @json($attendance_methods->map(fn ($method) => $method->check_in_method === 'qr_scan' ? 'QR scan' : 'Manual')), datasets: [{ data: @json($attendance_methods->pluck('attendance_count')), backgroundColor: [reportColors.accent, reportColors.muted] }] }, options: { responsive: true, maintainAspectRatio: false } });
+    if (methodsCanvas) new Chart(methodsCanvas, {
+        type: 'doughnut',
+        data: {
+            labels: @json($attendance_methods->map(fn ($method) => $method->check_in_method === 'qr_scan' ? 'QR scan' : 'Manual')),
+            datasets: [{
+                data: @json($attendance_methods->pluck('attendance_count')),
+                backgroundColor: [reportColors.teal, reportColors.violet],
+                borderColor: reportColors.card,
+                borderWidth: 2,
+            }],
+        },
+        options: { responsive: true, maintainAspectRatio: false },
+    });
     const syncReportChartsTheme = () => {
         reportColors = reportThemeColors();
         Chart.defaults.color = reportColors.text;
-        Chart.defaults.borderColor = reportColors.muted;
+        Chart.defaults.borderColor = reportColors.grid;
         ['reportEventChart', 'reportCategoryChart', 'reportBranchChart', 'reportTrendChart', 'reportAttendanceMethodChart'].forEach((id) => {
             const canvas = document.getElementById(id);
             if (!canvas) return;
@@ -264,29 +466,40 @@
             chart.options.color = reportColors.text;
             Object.values(chart.options.scales ?? {}).forEach((scale) => {
                 scale.ticks.color = reportColors.text;
-                scale.grid.color = reportColors.muted;
-                scale.border.color = reportColors.muted;
+                scale.grid.color = reportColors.grid;
+                scale.border.color = reportColors.grid;
             });
             chart.options.plugins.legend.labels.color = reportColors.text;
-            chart.options.plugins.tooltip.backgroundColor = '#27272A';
-            chart.options.plugins.tooltip.titleColor = reportColors.accent;
-            chart.options.plugins.tooltip.bodyColor = '#FAFAFA';
-            chart.options.plugins.tooltip.footerColor = '#FAFAFA';
+            const isDarkTheme = document.documentElement.dataset.theme === 'dark';
+            chart.options.plugins.tooltip.backgroundColor = isDarkTheme ? reportColors.card : reportColors.primary;
+            chart.options.plugins.tooltip.titleColor = isDarkTheme ? reportColors.accent : '#FFFFFF';
+            chart.options.plugins.tooltip.bodyColor = isDarkTheme ? reportColors.text : '#FFFFFF';
+            chart.options.plugins.tooltip.footerColor = isDarkTheme ? reportColors.text : '#FFFFFF';
             chart.options.plugins.tooltip.borderColor = reportColors.accent;
             chart.options.plugins.tooltip.borderWidth = 1;
-            if (id === 'reportEventChart') chart.data.datasets[0].backgroundColor = reportColors.chartPrimary;
+            if (id === 'reportEventChart') chart.data.datasets[0].backgroundColor = reportColors.accent;
             if (id === 'reportCategoryChart') {
-                chart.data.datasets[0].backgroundColor = [reportColors.chartPrimary, reportColors.muted, '#84CC16', '#A1A1AA', '#65A30D', '#71717A'];
+                chart.data.datasets[0].backgroundColor = categoryChartColors(reportCategoryRows);
                 chart.data.datasets[0].borderColor = reportColors.card;
             }
-            if (id === 'reportBranchChart') chart.data.datasets[0].backgroundColor = reportColors.chartPrimary;
-            if (id === 'reportTrendChart') {
-                chart.data.datasets[0].borderColor = reportColors.chartPrimary;
-                chart.data.datasets[0].backgroundColor = reportColors.chartPrimary;
-                chart.data.datasets[1].borderColor = reportColors.muted;
-                chart.data.datasets[1].backgroundColor = reportColors.muted;
+            if (id === 'reportBranchChart') {
+                chart.data.datasets[0].backgroundColor = branchChartRows.map((branch) => branchChartColorsByState[branch.stateName] ?? reportColors.chartPrimary);
+                chart.data.datasets[0].borderColor = reportColors.text;
             }
-            if (id === 'reportAttendanceMethodChart') chart.data.datasets[0].backgroundColor[1] = reportColors.muted;
+            if (id === 'reportTrendChart') {
+                chart.data.datasets[0].borderColor = reportColors.accent;
+                chart.data.datasets[0].backgroundColor = reportColors.accent;
+                chart.data.datasets[0].pointBackgroundColor = reportColors.accent;
+                chart.data.datasets[0].pointBorderColor = reportColors.card;
+                chart.data.datasets[1].borderColor = reportColors.teal;
+                chart.data.datasets[1].backgroundColor = reportColors.teal;
+                chart.data.datasets[1].pointBackgroundColor = reportColors.teal;
+                chart.data.datasets[1].pointBorderColor = reportColors.card;
+            }
+            if (id === 'reportAttendanceMethodChart') {
+                chart.data.datasets[0].backgroundColor = [reportColors.teal, reportColors.violet];
+                chart.data.datasets[0].borderColor = reportColors.card;
+            }
             chart.update();
         });
     };

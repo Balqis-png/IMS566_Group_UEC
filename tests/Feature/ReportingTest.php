@@ -12,6 +12,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\EventTimezoneService;
 use App\Services\ReportingService;
+use Database\Factories\EventCategoryFactory;
 use Database\Factories\EventFactory;
 use Database\Factories\IprmsaBranchFactory;
 use Database\Factories\RegistrationFactory;
@@ -354,6 +355,51 @@ class ReportingTest extends TestCase
         $this->assertSame(0, (int) $rows[$emptyBranch->id]->events_count);
         $this->assertSame(0, (int) $rows[$emptyBranch->id]->registrations_count);
         $this->assertNull($rows[$emptyBranch->id]->attendance_rate);
+    }
+
+    public function test_reporting_categories_include_zero_count_rows_and_update_by_stable_slug(): void
+    {
+        $admin = $this->userWithRole('system_admin');
+        $branch = $this->branch();
+        $activeCategory = EventCategoryFactory::new()->create([
+            'name' => 'Reporting Active Category',
+            'slug' => 'reporting-active-category',
+        ]);
+        $unusedCategory = EventCategoryFactory::new()->create([
+            'name' => 'Reporting Initially Empty Category',
+            'slug' => 'reporting-initially-empty-category',
+        ]);
+        $this->event($admin, [
+            'branch_id' => $branch->id,
+            'category_id' => $activeCategory->id,
+        ]);
+
+        $report = app(ReportingService::class)->report(
+            Event::query()->where('branch_id', $branch->id),
+            app(EventTimezoneService::class)->malaysiaDateStartAsUtc('2027-03-01'),
+            app(EventTimezoneService::class)->malaysiaDateEndExclusiveAsUtc('2027-03-31'),
+            false,
+        );
+        $categoriesBySlug = $report['categories']->keyBy('slug');
+
+        $this->assertCount(2, $categoriesBySlug);
+        $this->assertSame(1, (int) $categoriesBySlug[$activeCategory->slug]->events_count);
+        $this->assertSame(0, (int) $categoriesBySlug[$unusedCategory->slug]->events_count);
+
+        $this->event($admin, [
+            'branch_id' => $branch->id,
+            'category_id' => $unusedCategory->id,
+        ]);
+        $updatedReport = app(ReportingService::class)->report(
+            Event::query()->where('branch_id', $branch->id),
+            app(EventTimezoneService::class)->malaysiaDateStartAsUtc('2027-03-01'),
+            app(EventTimezoneService::class)->malaysiaDateEndExclusiveAsUtc('2027-03-31'),
+            false,
+        );
+        $updatedCategoriesBySlug = $updatedReport['categories']->keyBy('slug');
+
+        $this->assertSame(1, (int) $updatedCategoriesBySlug[$activeCategory->slug]->events_count);
+        $this->assertSame(1, (int) $updatedCategoriesBySlug[$unusedCategory->slug]->events_count);
     }
 
     private function event(User $creator, array $attributes = []): Event

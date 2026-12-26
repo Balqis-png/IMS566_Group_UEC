@@ -306,6 +306,7 @@ class Phase2FoundationTest extends TestCase
             ->assertViewHas('upcomingEvents', fn ($events): bool => $events->contains('id', $publicEvent->id)
                 && $events->contains('id', $uitmEvent->id)
                 && ! $events->contains('id', $branchOnlyEvent->id))
+            ->assertSee(route('events.show', $publicEvent->id), false)
             ->assertViewHas('savedEvents', fn ($events): bool => $events->isEmpty())
             ->assertViewHas('registeredEvents', fn ($events): bool => $events->isEmpty())
             ->assertViewHas('attendanceHistory', fn ($records): bool => $records->isEmpty())

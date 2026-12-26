@@ -16,6 +16,9 @@
     --uec-overlay: rgba(24, 24, 27, 0.62);
     --uec-report-chart-primary: #18181B;
     --uec-report-muted: #52525B;
+    --uec-report-grid: #E4E4E7;
+    --uec-report-teal: #14B8A6;
+    --uec-report-violet: #8B5CF6;
 }
 
 [data-theme="dark"] {
@@ -28,6 +31,7 @@
     --uec-overlay: rgba(0, 0, 0, 0.72);
     --uec-report-chart-primary: #C4F044;
     --uec-report-muted: #A1A1AA;
+    --uec-report-grid: #3F3F46;
 }
 
 * {
@@ -141,6 +145,26 @@ body {
     --fc-neutral-bg-color: var(--uec-bg);
     --fc-list-event-hover-bg-color: var(--uec-bg);
     --fc-today-bg-color: rgba(196, 240, 68, 0.16);
+}
+
+.uec-calendar-shell.uec-calendar-list-active .fc {
+    min-width: 0;
+}
+
+.uec-calendar-shell .fc .fc-col-header-cell-cushion,
+.uec-calendar-shell .fc .fc-daygrid-day-number,
+.uec-calendar-shell .fc .fc-list-day-text,
+.uec-calendar-shell .fc .fc-list-day-side-text {
+    color: var(--uec-text);
+    text-decoration: none;
+}
+
+.uec-calendar-shell .fc .fc-list-day-cushion {
+    background-color: var(--uec-secondary);
+}
+
+.uec-calendar-shell .fc .fc-list-event:hover td {
+    background-color: var(--uec-secondary);
 }
 
 .uec-calendar-shell .fc .fc-button-primary {
@@ -258,6 +282,55 @@ body {
 
     .uec-calendar-shell .fc {
         min-width: 560px;
+    }
+
+    .uec-calendar-shell.uec-calendar-list-active .fc {
+        min-width: 0;
+    }
+
+    .uec-calendar-shell .fc .fc-header-toolbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:first-child {
+        min-width: 0;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:nth-child(2) {
+        text-align: right;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:nth-child(3) {
+        display: flex;
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:nth-child(3) .fc-button-group {
+        display: flex;
+        width: 100%;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:nth-child(3) .fc-button {
+        min-width: 0;
+        min-height: 42px;
+        flex: 1 1 0;
+        padding-inline: 0.25rem;
+        font-size: 0.68rem;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-title {
+        font-size: 1rem;
+        white-space: nowrap;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:first-child .fc-button {
+        min-height: 42px;
+        padding-inline: 0.45rem;
     }
 
     .uec-calendar-dialog-actions > *,
@@ -641,19 +714,29 @@ body {
     flex: 0 0 auto;
 }
 
-[data-theme="dark"] .uec-auth-google,
-[data-theme="dark"] .uec-auth-submit {
+[data-theme="dark"] .uec-auth-google {
     border-color: #FFFFFF;
     background: #FFFFFF;
     color: #18181B;
 }
 
 [data-theme="dark"] .uec-auth-google:hover,
-[data-theme="dark"] .uec-auth-google:focus-visible,
-[data-theme="dark"] .uec-auth-submit:hover,
-[data-theme="dark"] .uec-auth-submit:focus-visible {
+[data-theme="dark"] .uec-auth-google:focus-visible {
     background: #E4E4E7;
     color: #18181B;
+}
+
+[data-theme="dark"] .uec-auth-submit {
+    border-color: var(--uec-accent);
+    background: var(--uec-accent);
+    color: var(--uec-primary);
+}
+
+[data-theme="dark"] .uec-auth-submit:hover,
+[data-theme="dark"] .uec-auth-submit:focus-visible {
+    border-color: var(--uec-accent-hover);
+    background: var(--uec-accent-hover);
+    color: var(--uec-primary);
 }
 
 .uec-auth-form {
@@ -1019,6 +1102,24 @@ body {
     background-color: var(--uec-secondary);
 }
 
+.uec-report-page .btn-dark {
+    background-color: var(--uec-primary);
+    border-color: var(--uec-primary);
+    color: #FFFFFF;
+}
+
+[data-theme="dark"] .uec-report-page .btn-dark {
+    background-color: var(--uec-accent);
+    border-color: var(--uec-accent);
+    color: var(--uec-primary);
+}
+
+[data-theme="dark"] .uec-report-page .btn-dark:hover {
+    background-color: var(--uec-accent-hover);
+    border-color: var(--uec-accent-hover);
+    color: var(--uec-primary);
+}
+
 .uec-report-page :focus-visible {
     outline-color: var(--uec-accent);
 }
@@ -1224,6 +1325,7 @@ body {
 
 .uec-home-search input {
     flex: 1 1 auto;
+    min-width: 0;
     padding: 0 1rem;
 }
 
@@ -2485,5 +2587,84 @@ body {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+}
+
+@media (max-width: 359.98px) {
+    .uec-header-content {
+        gap: 0.3rem;
+        padding-inline: 0.4rem;
+    }
+
+    .uec-header-brand {
+        flex: 0 1 auto;
+        gap: 0.28rem;
+    }
+
+    .uec-brand-name {
+        max-width: 54px;
+        font-size: 0.58rem;
+    }
+
+    .uec-header-actions {
+        width: auto;
+        gap: 0.25rem;
+    }
+
+    .uec-login-link {
+        padding-inline: 0.5rem;
+        font-size: 0.7rem;
+    }
+
+    .uec-home-search input {
+        padding-inline: 0.55rem;
+        font-size: 0.8rem;
+    }
+}
+
+@media (min-width: 481px) and (max-width: 575.98px) {
+    .uec-calendar-shell .fc .fc-header-toolbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:first-child {
+        min-width: 0;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:nth-child(2) {
+        text-align: right;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:nth-child(3) {
+        display: flex;
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:nth-child(3) .fc-button-group {
+        display: flex;
+        width: 100%;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:nth-child(3) .fc-button {
+        min-width: 0;
+        min-height: 42px;
+        flex: 1 1 0;
+        padding-inline: 0.25rem;
+        font-size: 0.68rem;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-title {
+        font-size: 1rem;
+        white-space: nowrap;
+    }
+
+    .uec-calendar-shell .fc .fc-toolbar-chunk:first-child .fc-button {
+        min-height: 42px;
+        padding-inline: 0.45rem;
     }
 }
