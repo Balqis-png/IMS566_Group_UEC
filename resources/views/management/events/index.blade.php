@@ -16,7 +16,7 @@
             <div class="text-secondary small">{{ $branch->state?->name }}</div>
         @endunless
         @if ($canCreateEvent)
-            <a href="{{ route('branch.events.create') }}" class="btn btn-dark">Create Event</a>
+            <a href="{{ route('branch.events.create') }}" class="btn btn-dark">{{ $canDirectPublish ? 'Create & Publish Event' : 'Create Event' }}</a>
         @endif
     </header>
 
@@ -92,8 +92,8 @@
                 <label for="visibilityFilter" class="form-label">Visibility</label>
                 <select id="visibilityFilter" name="visibility" class="form-select">
                     <option value="">All visibility</option>
-                    @foreach (['public', 'uitm_only', 'branch_only'] as $visibility)
-                        <option value="{{ $visibility }}" @selected(($filters['visibility'] ?? '') === $visibility)>{{ str($visibility)->replace('_', ' ')->title() }}</option>
+                    @foreach (\App\EventVisibility::labels() as $visibility => $label)
+                        <option value="{{ $visibility }}" @selected(($filters['visibility'] ?? '') === $visibility)>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
@@ -166,13 +166,16 @@
                                 <td>{{ $event->category?->name ?? '—' }}</td>
                                 <td>{{ $event->campus?->name ?? $event->venue }}</td>
                                 <td class="text-nowrap">{{ $eventTimezone->formatForUser($event->start_datetime, 'd M Y, g:i A') ?? '—' }}</td>
-                                <td>{{ str($event->visibility)->replace('_', ' ')->title() }}</td>
+                                <td>{{ $event->visibility_label }}</td>
                                 <td><span class="badge uec-management-lifecycle">{{ str($event->status)->replace('_', ' ')->title() }}</span></td>
                                 <td><span class="badge uec-management-approval">{{ str($event->approval_status)->replace('_', ' ')->title() }}</span></td>
                                 <td>{{ $event->workflow_state }}</td>
                                 <td class="text-nowrap">
                                     <div class="d-flex flex-wrap gap-1 justify-content-end">
                                         <a href="{{ route($isGlobalAdmin ? 'admin.events.show' : 'branch.events.show', $event) }}" class="btn btn-outline-secondary btn-sm">View details</a>
+                                        @if ($event->can_edit)
+                                            <a href="{{ route('branch.events.edit', $event) }}" class="btn btn-outline-secondary btn-sm">Edit</a>
+                                        @endif
                                         @if ($event->can_review)
                                             <a href="{{ route('branch.events.show', $event) }}" class="btn btn-dark btn-sm">Review</a>
                                         @endif
@@ -180,6 +183,13 @@
                                             <form method="POST" action="{{ route('branch.events.submit', $event) }}" data-confirm-action data-confirm-message="Submit ‘{{ $event->title }}’ for branch-head approval? You will not be able to edit or delete it while review is in progress.">
                                                 @csrf
                                                 <button type="submit" class="btn btn-dark btn-sm">{{ $event->workflow_state === 'Awaiting Resubmission' || $event->approval_status === 'revision_requested' ? 'Resubmit for Approval' : 'Submit for Approval' }}</button>
+                                            </form>
+                                        @endif
+                                        @if ($event->can_delete)
+                                            <form method="POST" action="{{ route('branch.events.destroy', $event) }}" data-confirm-delete data-confirm-message="Delete the unsubmitted draft ‘{{ $event->title }}’? This moves it out of normal event listings.">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">Delete Draft</button>
                                             </form>
                                         @endif
                                     </div>

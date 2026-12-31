@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\EventVisibility;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\State;
@@ -107,7 +108,7 @@ class EventCalendarService
                         'venue' => $event->venue,
                         'startLabel' => $start?->format('D, d M Y, g:i A').' MYT',
                         'endLabel' => $end?->format('D, d M Y, g:i A').' MYT',
-                        'visibility' => $event->visibility === 'uitm_only' ? 'UiTM Only' : 'Public',
+                        'visibility' => EventVisibility::tryFrom($event->visibility)?->label() ?? 'Public',
                         'viewUrl' => route('events.show', $event),
                         'googleCalendarUrl' => $this->googleCalendarTemplateUrl($event, $start, $end),
                         'icsUrl' => route('calendar.events.ics', $event),

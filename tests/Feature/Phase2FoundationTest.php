@@ -228,6 +228,13 @@ class Phase2FoundationTest extends TestCase
                 ->assertSee('id="uecAccountToggle"', false)
                 ->assertSee('id="uecAccountMenu"', false)
                 ->assertSee('data-theme-toggle', false)
+                ->assertSeeInOrder([
+                    'class="uec-header-brand d-flex align-items-center"',
+                    'id="uecMenuOpen"',
+                    'class="uec-header-actions d-flex align-items-center"',
+                    'data-theme-toggle',
+                    'id="uecAccountToggle"',
+                ], false)
                 ->assertSee('images/uitm.logo.webp')
                 ->assertSee('UiTM Event Calendar')
                 ->assertSee($user->name)

@@ -16,7 +16,7 @@
         @endif
 
         <span class="uec-event-visibility {{ $event->visibility === 'uitm_only' ? 'uec-event-visibility-uitm' : '' }}">
-            {{ $event->visibility === 'uitm_only' ? 'UiTM Only' : 'Public' }}
+            {{ $event->visibility_label }}
         </span>
     </div>
 

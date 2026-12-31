@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\EventVisibility;
 use App\Models\Campus;
 use App\Models\Event;
 use App\Models\EventCategory;
@@ -218,7 +219,10 @@ class PublicEventController extends Controller
         }
 
         if ($filters['visibility'] !== '') {
-            $activeFilters[] = ['label' => 'Visibility', 'value' => $filters['visibility'] === 'uitm_only' ? 'UiTM Only' : 'Public'];
+            $activeFilters[] = [
+                'label' => 'Visibility',
+                'value' => EventVisibility::tryFrom($filters['visibility'])?->label() ?? 'Public',
+            ];
         }
 
         if ($filters['sort'] !== 'upcoming') {

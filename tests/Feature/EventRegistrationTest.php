@@ -170,6 +170,33 @@ class EventRegistrationTest extends TestCase
         $this->assertDatabaseCount('registrations', 0);
     }
 
+    public function test_public_and_uitm_event_accepts_guest_and_verified_participant_registration(): void
+    {
+        $event = $this->publishedEvent(['visibility' => 'public_uitm']);
+        $participant = $this->userWithRole('uitm_student', ['email' => 'public-uitm@student.uitm.edu.my']);
+
+        $this->post(route('events.registrations.store', $event), $this->guestDetails('public-uitm-guest@example.test'))
+            ->assertRedirect(route('tickets.guest.show'));
+
+        $this->actingAs($participant)
+            ->post(route('events.registrations.store', $event), ['participant_phone' => $participant->phone_number])
+            ->assertRedirect(route('registrations.index'));
+
+        $this->assertDatabaseHas('registrations', [
+            'event_id' => $event->id,
+            'participant_email' => 'public-uitm-guest@example.test',
+            'participant_type' => 'public',
+            'status' => 'confirmed',
+        ]);
+        $this->assertDatabaseHas('registrations', [
+            'event_id' => $event->id,
+            'user_id' => $participant->id,
+            'participant_type' => 'uitm_student',
+            'status' => 'confirmed',
+        ]);
+        $this->assertDatabaseCount('tickets', 2);
+    }
+
     public function test_verified_participants_can_register_for_uitm_only_but_not_branch_only_events(): void
     {
         $user = $this->userWithRole('uitm_student', ['email' => 'eligible@student.uitm.edu.my']);

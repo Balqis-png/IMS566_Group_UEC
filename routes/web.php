@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\StaffLoginController;
 use App\Http\Controllers\Branch\BranchDashboardController;
+use App\Http\Controllers\Branch\BranchNotificationController;
 use App\Http\Controllers\Branch\EventSubmissionController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\EventAttendanceController;
@@ -88,6 +89,12 @@ Route::middleware(['auth', 'role:iprmsa_ketua_staff,iprmsa_branch_staff', 'branc
     ->name('branch.')
     ->group(function () {
         Route::get('/dashboard', [BranchDashboardController::class, 'index'])->name('dashboard');
+        Route::post('/notifications/{notification}/open', [BranchNotificationController::class, 'open'])
+            ->whereNumber('notification')
+            ->name('notifications.open');
+        Route::post('/notifications/{notification}/read', [BranchNotificationController::class, 'markRead'])
+            ->whereNumber('notification')
+            ->name('notifications.read');
         Route::get('/reports', [ReportingController::class, 'branchIndex'])->name('reports.index');
         Route::get('/reports/pdf', [ReportingController::class, 'branchPdf'])->name('reports.pdf');
         Route::get('/reports/events/{event}.pdf', [ReportingController::class, 'branchEventPdf'])

@@ -298,7 +298,7 @@ class Phase8TicketAttendanceTest extends TestCase
 
     public function test_check_in_is_available_at_exact_open_and_close_boundaries_only(): void
     {
-        $event = $this->eventAt('2027-01-12 11:00:00', '2027-01-12 12:00:00');
+        $event = $this->eventAt('2027-01-12 11:00:00', '2027-01-12 12:00:00', ['visibility' => 'public_uitm']);
         $organizer = $this->branchOrganizer($event);
         $beforeOpen = $this->ticket($this->registration($event));
         $atOpen = $this->ticket($this->registration($event));

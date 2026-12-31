@@ -9,7 +9,7 @@
             <h1 class="h3 mb-1">
                 {{ $branch->name ?? 'IPRMSA Branch' }} Dashboard
             </h1>
-            <small class="text-muted">
+            <small class="uec-branch-role-summary">
                 Role type: <strong>{{ $roleType }}</strong>
                 @if ($isKetua)
                     <span class="badge bg-primary ms-1">Ketua Staff</span>
@@ -30,6 +30,47 @@
         <div class="alert alert-warning">
             No branch is currently assigned to this account in <code>branch_members</code>.
         </div>
+    @endif
+
+    @if ($isKetua)
+        <section class="card p-3 mb-4" aria-labelledby="approval-notifications-heading">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 id="approval-notifications-heading" class="h6 mb-0">Approval notifications</h2>
+                <span class="badge {{ $unreadApprovalNotificationCount > 0 ? 'bg-danger' : 'bg-secondary' }}" aria-live="polite">
+                    {{ $unreadApprovalNotificationCount }} unread
+                </span>
+            </div>
+            @forelse ($approvalNotifications as $notification)
+                <article class="border-top py-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                        <div class="min-w-0">
+                            <h3 class="h6 mb-1">{{ $notification->title }}</h3>
+                            <p class="mb-1">{{ $notification->message }}</p>
+                            <small class="text-muted">{{ $notification->created_at?->timezone('Asia/Kuala_Lumpur')->format('d M Y, g:i A') }} MYT</small>
+                            @if ($notification->read_at)
+                                <span class="badge bg-secondary ms-2">Read</span>
+                            @else
+                                <span class="badge bg-primary ms-2">Unread</span>
+                            @endif
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <form method="POST" action="{{ route('branch.notifications.open', $notification) }}">
+                                @csrf
+                                <button type="submit" class="btn btn-dark btn-sm">Open approval</button>
+                            </form>
+                            @unless ($notification->read_at)
+                                <form method="POST" action="{{ route('branch.notifications.read', $notification) }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm">Mark as read</button>
+                                </form>
+                            @endunless
+                        </div>
+                    </div>
+                </article>
+            @empty
+                <p class="text-muted mb-0">No approval notifications yet.</p>
+            @endforelse
+        </section>
     @endif
 
     {{-- Registration & Attendance Statistics (Bar Chart) --}}
@@ -92,7 +133,7 @@
                                 <div class="small text-secondary">Event #{{ $event->id }} · {{ $eventTimezone->formatForUser($event->start_datetime, 'd M Y, g:i A') }} MYT</div>
                             </th>
                             <td>{{ $event->approvals->first()?->reviewer?->name ?? $event->creator?->name ?? 'Account unavailable' }}</td>
-                            <td>{{ str($event->visibility)->replace('_', ' ')->title() }}</td>
+                            <td>{{ $event->visibility_label }}</td>
                             <td><span class="badge bg-warning text-dark">Pending Review</span></td>
                             <td class="text-end">
                                 <a href="{{ route('branch.events.show', $event) }}" class="btn btn-outline-secondary btn-sm">{{ $isKetua ? 'Review submission' : 'View status' }}</a>

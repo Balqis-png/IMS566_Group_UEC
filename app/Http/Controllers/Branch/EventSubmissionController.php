@@ -35,6 +35,7 @@ class EventSubmissionController extends Controller
                 ->get(),
             'event' => null,
             'currentImage' => null,
+            'canDirectPublish' => $management->canDirectPublishEvents($request->user()),
             'eventTimezone' => $timezones,
         ]);
     }
@@ -60,6 +61,7 @@ class EventSubmissionController extends Controller
             'branch' => $branch,
             'event' => $event,
             'currentImage' => $currentImage,
+            'canDirectPublish' => $management->canDirectPublishEvents($request->user()),
             'categories' => EventCategory::query()->select(['id', 'name'])->orderBy('name')->get(),
             'campuses' => Campus::query()
                 ->select(['id', 'name', 'state_id'])
@@ -101,7 +103,9 @@ class EventSubmissionController extends Controller
 
         return redirect()
             ->route('branch.events.index')
-            ->with('status', 'Event saved as a draft.');
+            ->with('status', $event->status === 'published'
+                ? 'Event created and published by your branch head.'
+                : 'Event saved as a draft.');
     }
 
     public function update(UpdateEventRequest $request, int $id, EventMutationService $mutation): RedirectResponse
@@ -134,6 +138,8 @@ class EventSubmissionController extends Controller
 
         if ($result['event']->approval_status === 'pending' && $result['event']->status === 'draft') {
             $message .= ' The event is not available for discovery and must be submitted again for branch-head review.';
+        } elseif ($result['event']->status === 'published' && $result['event']->approval_status === 'approved') {
+            $message .= ' It remains approved and published by your branch head.';
         }
 
         return redirect()

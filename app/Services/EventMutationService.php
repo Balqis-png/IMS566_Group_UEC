@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Event;
+use App\Models\EventApproval;
 use App\Models\EventImage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -68,7 +69,9 @@ class EventMutationService
                 $imageForAudit = $currentImage;
                 $oldValues = $this->auditEventValues($event, $currentImage);
                 $wasApproved = $event->approval_status === 'approved';
-                $workflowReopenedFrom = in_array($event->approval_status, ['approved', 'rejected'], true)
+                $directlyRepublished = $wasApproved && $this->management->canDirectPublishEvents($user);
+                $workflowReopenedFrom = ! $directlyRepublished
+                    && in_array($event->approval_status, ['approved', 'rejected'], true)
                     ? $event->approval_status
                     : null;
 
@@ -140,17 +143,34 @@ class EventMutationService
                 }
 
                 if ($wasApproved) {
-                    $event->status = 'draft';
-                    $event->approval_status = 'pending';
-                    $event->approved_by = null;
-                    $event->approved_at = null;
+                    if ($directlyRepublished) {
+                        $event->status = 'published';
+                        $event->approval_status = 'approved';
+                        $event->approved_by = $user->id;
+                        $event->approved_at = now();
+                    } else {
+                        $event->status = 'draft';
+                        $event->approval_status = 'pending';
+                        $event->approved_by = null;
+                        $event->approved_at = null;
+                    }
                 }
 
                 $event->save();
 
+                if ($directlyRepublished) {
+                    EventApproval::query()->create([
+                        'event_id' => $event->id,
+                        'reviewed_by' => $user->id,
+                        'action' => 'approved',
+                        'remarks' => 'Republished directly by the authorized branch head after an event update.',
+                    ]);
+                }
+
                 $newValues = $this->auditEventValues($event, $imageForAudit);
                 $newValues['poster_action'] = $posterAction;
-                $newValues['approval_invalidated'] = $wasApproved;
+                $newValues['approval_invalidated'] = $wasApproved && ! $directlyRepublished;
+                $newValues['directly_republished'] = $directlyRepublished;
 
                 if ($workflowReopenedFrom !== null) {
                     $newValues['workflow_reopened_from'] = $workflowReopenedFrom;

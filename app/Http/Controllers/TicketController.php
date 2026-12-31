@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\EventVisibility;
 use App\Models\Registration;
 use App\Services\EventDiscoveryService;
 use App\Services\EventRegistrationService;
@@ -70,7 +71,7 @@ class TicketController extends Controller
             && $ticket === null
             && $event->approval_status === 'approved'
             && in_array($event->status, ['published', 'ongoing'], true)
-            && in_array($event->visibility, ['public', 'uitm_only'], true);
+            && in_array($event->visibility, EventVisibility::participantEligibleValues(), true);
         $view = view('tickets.show', [
             'registration' => $registration,
             'event' => $event,

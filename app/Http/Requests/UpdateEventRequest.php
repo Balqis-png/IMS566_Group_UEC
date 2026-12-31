@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\EventVisibility;
 use App\Models\Event;
 use App\Services\EventManagementService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -39,7 +40,7 @@ class UpdateEventRequest extends FormRequest
             'end_datetime' => ['required', 'date_format:Y-m-d\\TH:i', 'after:start_datetime'],
             'registration_deadline' => ['nullable', 'date_format:Y-m-d\\TH:i', 'before:start_datetime'],
             'capacity' => ['nullable', 'integer', 'min:1'],
-            'visibility' => ['required', Rule::in(['public', 'uitm_only', 'branch_only'])],
+            'visibility' => ['required', Rule::in(array_column(EventVisibility::cases(), 'value'))],
             'poster_action' => ['required', Rule::in(['keep', 'replace', 'remove'])],
             'poster' => [
                 'nullable',

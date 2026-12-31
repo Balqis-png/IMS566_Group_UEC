@@ -416,7 +416,7 @@ class EventManagementCrudTest extends TestCase
         }
     }
 
-    public function test_ketua_admin_inactive_staff_and_other_roles_cannot_edit_or_delete(): void
+    public function test_ketua_can_manage_an_eligible_same_branch_draft_while_other_roles_remain_restricted(): void
     {
         $branch = IprmsaBranchFactory::new()->create();
         $owner = $this->branchUser('iprmsa_branch_staff', $branch);
@@ -427,8 +427,9 @@ class EventManagementCrudTest extends TestCase
         $inactiveOwner = $this->branchUser('iprmsa_branch_staff', $branch, false, ['is_active' => false]);
         $inactiveEvent = EventFactory::new()->create(['branch_id' => $branch->id, 'created_by' => $inactiveOwner->id]);
 
-        $this->actingAs($head)->get(route('branch.events.edit', $event))->assertNotFound();
-        $this->delete(route('branch.events.destroy', $event))->assertForbidden();
+        $this->actingAs($head)->get(route('branch.events.edit', $event))->assertOk();
+        $this->delete(route('branch.events.destroy', $event))->assertRedirect(route('branch.events.index'));
+        $this->assertSoftDeleted('events', ['id' => $event->id]);
 
         foreach ([$admin, $student] as $user) {
             $this->actingAs($user)->get(route('branch.events.edit', $event))->assertForbidden();

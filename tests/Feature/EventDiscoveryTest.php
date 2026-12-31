@@ -29,6 +29,7 @@ class EventDiscoveryTest extends TestCase
             'description' => 'Public discovery description.',
             'venue' => 'Public discovery venue.',
         ]);
+        $publicAndUiTmEvent = $this->publishedEvent('Public and UiTM Discovery Example', ['visibility' => 'public_uitm']);
         $uitmEvent = $this->publishedEvent('Restricted UiTM Discovery Example', [
             'visibility' => 'uitm_only',
             'description' => 'Restricted UiTM description marker.',
@@ -44,6 +45,8 @@ class EventDiscoveryTest extends TestCase
             $response = $this->get($url)->assertOk();
 
             $response->assertSee($publicEvent->title);
+            $response->assertSee($publicAndUiTmEvent->title);
+            $response->assertSee('Public & UiTM');
             $response->assertDontSee($uitmEvent->title);
             $response->assertDontSee($uitmEvent->description);
             $response->assertDontSee($uitmEvent->venue);
@@ -56,6 +59,7 @@ class EventDiscoveryTest extends TestCase
     public function test_verified_uitm_student_and_staff_roles_can_discover_uitm_only_events(): void
     {
         $publicEvent = $this->publishedEvent('Public for UiTM Example');
+        $publicAndUiTmEvent = $this->publishedEvent('Public and UiTM for UiTM Example', ['visibility' => 'public_uitm']);
         $uitmEvent = $this->publishedEvent('UiTM Only for UiTM Example', ['visibility' => 'uitm_only']);
         $branchEvent = $this->publishedEvent('Branch Only for UiTM Example', ['visibility' => 'branch_only']);
 
@@ -71,6 +75,7 @@ class EventDiscoveryTest extends TestCase
 
             $response = $this->actingAs($user)->get(route('events.index'))->assertOk();
             $response->assertSee($publicEvent->title);
+            $response->assertSee($publicAndUiTmEvent->title);
             $response->assertSee($uitmEvent->title);
             $response->assertDontSee($branchEvent->title);
         }
@@ -101,6 +106,7 @@ class EventDiscoveryTest extends TestCase
     public function test_management_roles_receive_public_discovery_without_participant_privileges(): void
     {
         $publicEvent = $this->publishedEvent('Public Management Example');
+        $publicAndUiTmEvent = $this->publishedEvent('Public and UiTM Management Example', ['visibility' => 'public_uitm']);
         $uitmEvent = $this->publishedEvent('UiTM Only Management Example', ['visibility' => 'uitm_only']);
         $branchEvent = $this->publishedEvent('Branch Only Management Example', ['visibility' => 'branch_only']);
 
@@ -113,6 +119,7 @@ class EventDiscoveryTest extends TestCase
 
             $response = $this->actingAs($user)->get(route('events.index'))->assertOk();
             $response->assertSee($publicEvent->title);
+            $response->assertSee($publicAndUiTmEvent->title);
             $response->assertDontSee($uitmEvent->title);
             $response->assertDontSee($branchEvent->title);
         }
@@ -466,19 +473,21 @@ class EventDiscoveryTest extends TestCase
         $response->assertViewHas('states', fn ($states): bool => $states->contains('code', $state->code));
     }
 
-    public function test_visibility_filter_is_available_only_to_verified_uitm_participants_and_counts_stay_scoped(): void
+    public function test_visibility_filter_only_offers_authorized_values_and_counts_stay_scoped(): void
     {
-        $publicEvent = $this->publishedEvent('Visibility result public');
+        $publicEvent = $this->publishedEvent('Visibility result standard audience');
+        $publicAndUiTmEvent = $this->publishedEvent('Visibility result all audiences', ['visibility' => 'public_uitm']);
         $uitmEvent = $this->publishedEvent('Visibility result UiTM', ['visibility' => 'uitm_only']);
         $branchEvent = $this->publishedEvent('Visibility result branch', ['visibility' => 'branch_only']);
 
         $guestResponse = $this->get(route('events.index', ['q' => 'Visibility result']))
             ->assertOk()
             ->assertSee($publicEvent->title)
+            ->assertSee($publicAndUiTmEvent->title)
             ->assertDontSee($uitmEvent->title)
             ->assertDontSee($branchEvent->title);
-        $this->assertSame(1, $guestResponse->viewData('events')->total());
-        $guestResponse->assertDontSee('id="event-visibility"', false);
+        $this->assertSame(2, $guestResponse->viewData('events')->total());
+        $guestResponse->assertSee('id="event-visibility"', false);
         $this->get(route('events.index', ['visibility' => 'uitm_only']))
             ->assertSessionHasErrors('visibility');
 
@@ -491,10 +500,17 @@ class EventDiscoveryTest extends TestCase
             ->get(route('events.index', ['q' => 'Visibility result']))
             ->assertOk()
             ->assertSee($publicEvent->title)
+            ->assertSee($publicAndUiTmEvent->title)
             ->assertSee($uitmEvent->title)
             ->assertDontSee($branchEvent->title)
             ->assertSee('id="event-visibility"', false);
-        $this->assertSame(2, $studentResponse->viewData('events')->total());
+        $this->assertSame(3, $studentResponse->viewData('events')->total());
+
+        $this->get(route('events.index', ['visibility' => 'public_uitm']))
+            ->assertOk()
+            ->assertSee('Public & UiTM')
+            ->assertSee($publicAndUiTmEvent->title)
+            ->assertDontSee($publicEvent->title);
 
         $this->get(route('events.index', ['visibility' => 'branch_only']))
             ->assertSessionHasErrors('visibility');
@@ -507,10 +523,11 @@ class EventDiscoveryTest extends TestCase
             ->get(route('events.index', ['q' => 'Visibility result']))
             ->assertOk()
             ->assertSee($publicEvent->title)
+            ->assertSee($publicAndUiTmEvent->title)
             ->assertDontSee($uitmEvent->title)
             ->assertDontSee($branchEvent->title)
-            ->assertDontSee('id="event-visibility"', false);
-        $this->assertSame(1, $adminResponse->viewData('events')->total());
+            ->assertSee('id="event-visibility"', false);
+        $this->assertSame(2, $adminResponse->viewData('events')->total());
     }
 
     public function test_past_period_includes_ended_and_completed_events_but_not_future_events(): void

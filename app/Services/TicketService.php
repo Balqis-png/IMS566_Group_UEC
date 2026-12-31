@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\EventVisibility;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\Ticket;
@@ -134,7 +135,7 @@ class TicketService
                 && $registration->status === 'confirmed'
                 && $event->approval_status === 'approved'
                 && in_array($event->status, ['published', 'ongoing'], true)
-                && in_array($event->visibility, ['public', 'uitm_only'], true)
+                && in_array($event->visibility, EventVisibility::participantEligibleValues(), true)
                 && in_array($participantType, ['public', 'uitm_student', 'uitm_staff'], true)
                 && $registration->participant_type === $participantType
                 && (($participantType === 'public') === ($registration->user_id === null)),
