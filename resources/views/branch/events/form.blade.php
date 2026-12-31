@@ -94,13 +94,14 @@
         <h2 id="eventVisibilityHeading" class="h4">Event Visibility</h2>
         <label for="visibility" class="form-label">Who can discover this event? <span aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
         <select id="visibility" name="visibility" class="form-select @error('visibility') is-invalid @enderror" required aria-describedby="visibilityGuidance">
-            @foreach (['public' => 'Public', 'uitm_only' => 'UiTM Only', 'branch_only' => 'Branch Only'] as $value => $label)
+            @foreach (\App\EventVisibility::labels() as $value => $label)
                 <option value="{{ $value }}" @selected(old('visibility', $event?->visibility ?? 'public') === $value)>{{ $label }}</option>
             @endforeach
         </select>
         @error('visibility')<div class="invalid-feedback">{{ $message }}</div>@enderror
         <div id="visibilityGuidance" class="d-grid gap-2 mt-3">
             <p class="mb-0"><strong>Public:</strong> Discoverable by public users after approval and publication.</p>
+            <p class="mb-0"><strong>Public &amp; UiTM:</strong> Discoverable by public users and eligible, verified UiTM participants after approval and publication. Its audience overlaps with Public; this label makes UiTM access explicit.</p>
             <p class="mb-0"><strong>UiTM Only:</strong> Discoverable by eligible, verified UiTM participant accounts after approval and publication.</p>
             <p class="mb-0"><strong>Branch Only:</strong> Visible only to authorized branch management. It is not available for participant registration or QR tickets.</p>
         </div>
@@ -146,6 +147,6 @@
 
     <div class="d-flex flex-column flex-sm-row justify-content-end gap-2">
         <a href="{{ route('branch.events.index') }}" class="btn btn-outline-secondary">Cancel</a>
-        <button type="submit" class="btn btn-dark">{{ $isEditing ? 'Save Changes' : 'Save as Draft' }}</button>
+        <button type="submit" class="btn btn-dark">{{ $isEditing ? 'Save Changes' : ($canDirectPublish ? 'Create & Publish Event' : 'Save as Draft') }}</button>
     </div>
 </form>

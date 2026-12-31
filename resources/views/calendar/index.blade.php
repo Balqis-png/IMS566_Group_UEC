@@ -63,7 +63,7 @@
             <select data-calendar-filter="visibility">
                 <option value="">All accessible events</option>
                 @foreach ($allowedVisibilities as $visibility)
-                    <option value="{{ $visibility }}">{{ $visibility === 'uitm_only' ? 'UiTM Only' : 'Public' }}</option>
+                    <option value="{{ $visibility }}">{{ \App\EventVisibility::tryFrom($visibility)?->label() ?? 'Public' }}</option>
                 @endforeach
             </select>
         </label>

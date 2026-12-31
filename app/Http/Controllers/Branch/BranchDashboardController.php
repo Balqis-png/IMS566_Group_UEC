@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Event;
 use App\Models\EventApproval;
 use App\Models\Registration;
+use App\Services\BranchApprovalNotificationService;
 use App\Services\EventManagementService;
 use App\Services\EventTimezoneService;
 use Illuminate\Http\RedirectResponse;
@@ -18,8 +19,12 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class BranchDashboardController extends Controller
 {
-    public function index(Request $request, EventManagementService $management, EventTimezoneService $timezones): View
-    {
+    public function index(
+        Request $request,
+        EventManagementService $management,
+        EventTimezoneService $timezones,
+        BranchApprovalNotificationService $notifications
+    ): View {
         $user = $request->user();
         $membership = $user->branchMemberships()
             ->with('branch')
@@ -40,6 +45,8 @@ class BranchDashboardController extends Controller
         ];
         $upcomingEvents = collect();
         $pendingApprovals = collect();
+        $approvalNotifications = collect();
+        $unreadApprovalNotificationCount = 0;
         $branchReports = collect();
         $registrationStats = [
             'total_registrations' => 0,
@@ -51,6 +58,11 @@ class BranchDashboardController extends Controller
         ];
 
         if ($branchId !== null) {
+            if ($isKetua) {
+                $approvalNotifications = $notifications->forBranch($user, $branchId);
+                $unreadApprovalNotificationCount = $approvalNotifications->whereNull('read_at')->count();
+            }
+
             $events = Event::query()->where('branch_id', $branchId);
             $eventStats['total'] = (clone $events)->count();
             $eventStats['draft'] = (clone $events)->where('status', 'draft')->count();
@@ -104,13 +116,19 @@ class BranchDashboardController extends Controller
             'attendanceStats' => $attendanceStats,
             'upcomingEvents' => $upcomingEvents,
             'pendingApprovals' => $pendingApprovals,
+            'approvalNotifications' => $approvalNotifications,
+            'unreadApprovalNotificationCount' => $unreadApprovalNotificationCount,
             'branchReports' => $branchReports,
             'eventTimezone' => $timezones,
         ]);
     }
 
-    public function submitEvent(Request $request, int $id, EventManagementService $management): RedirectResponse
-    {
+    public function submitEvent(
+        Request $request,
+        int $id,
+        EventManagementService $management,
+        BranchApprovalNotificationService $notifications
+    ): RedirectResponse {
         $user = $request->user();
         abort_unless(
             $user->is_active
@@ -120,7 +138,7 @@ class BranchDashboardController extends Controller
             'Only active IPRMSA branch staff can submit events.'
         );
 
-        DB::transaction(function () use ($user, $id, $management): void {
+        DB::transaction(function () use ($user, $id, $management, $notifications): void {
             $event = Event::query()
                 ->whereHas('branch', fn ($query) => $query
                     ->where('is_active', true)
@@ -138,11 +156,12 @@ class BranchDashboardController extends Controller
             }
 
             $event->update(['approval_status' => 'pending']);
-            $event->approvals()->create([
+            $submission = $event->approvals()->create([
                 'reviewed_by' => $user->id,
                 'action' => 'submitted',
                 'remarks' => null,
             ]);
+            $notifications->notifySubmission($event, $submission);
         });
 
         return back()->with('status', 'Event submitted for branch head review.');

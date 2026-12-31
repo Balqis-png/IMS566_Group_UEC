@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\EventVisibility;
 use App\Models\Attendance;
 use App\Models\Event;
 use App\Models\Registration;
@@ -133,7 +134,7 @@ class EventAttendanceService
     {
         if ($event->approval_status !== 'approved'
             || ! in_array($event->status, ['published', 'ongoing'], true)
-            || ! in_array($event->visibility, ['public', 'uitm_only'], true)
+            || ! in_array($event->visibility, EventVisibility::participantEligibleValues(), true)
             || $event->start_datetime === null
             || $event->end_datetime === null) {
             return 'event_unavailable';

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\BranchMember;
 use App\Models\EventApproval;
 use App\Models\IprmsaBranch;
+use App\Models\Notification;
 use App\Models\Role;
 use App\Models\User;
 use Database\Factories\EventFactory;
@@ -21,6 +22,7 @@ class EventApprovalWorkflowTest extends TestCase
         $branch = IprmsaBranchFactory::new()->create();
         $owner = $this->branchUser('iprmsa_branch_staff', $branch);
         $colleague = $this->branchUser('iprmsa_branch_staff', $branch);
+        $this->branchUser('iprmsa_ketua_staff', $branch, true);
         $event = EventFactory::new()->create([
             'branch_id' => $branch->id,
             'created_by' => $owner->id,
@@ -140,6 +142,135 @@ class EventApprovalWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('No Active Review')
             ->assertDontSee('Pending Review');
+    }
+
+    public function test_submission_notifies_only_eligible_same_branch_ketua_and_opening_marks_it_read(): void
+    {
+        $branch = IprmsaBranchFactory::new()->create();
+        $otherBranch = IprmsaBranchFactory::new()->create();
+        $staff = $this->branchUser('iprmsa_branch_staff', $branch);
+        $ketua = $this->branchUser('iprmsa_ketua_staff', $branch, true);
+        $otherKetua = $this->branchUser('iprmsa_ketua_staff', $otherBranch, true);
+        $inactiveKetua = $this->branchUser('iprmsa_ketua_staff', $branch, true);
+        $inactiveKetua->update(['is_active' => false]);
+        $mixedRoleKetua = $this->branchUser('iprmsa_ketua_staff', $branch, true);
+        $mixedRoleKetua->roles()->attach(Role::query()->where('slug', 'iprmsa_branch_staff')->value('id'));
+        $event = EventFactory::new()->create([
+            'branch_id' => $branch->id,
+            'created_by' => $staff->id,
+            'title' => 'Same branch notification event',
+        ]);
+
+        $this->actingAs($staff)
+            ->post(route('branch.events.submit', $event->id))
+            ->assertRedirect();
+
+        $notification = Notification::query()->where('user_id', $ketua->id)->firstOrFail();
+        $this->assertSame('event_approval_request', $notification->type);
+        $this->assertNull($notification->read_at);
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $otherKetua->id]);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $inactiveKetua->id]);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $mixedRoleKetua->id]);
+
+        $this->actingAs($staff)
+            ->get(route('branch.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Approval notifications')
+            ->assertDontSee('uecNotificationToggle', false);
+
+        $this->actingAs($otherKetua)
+            ->post(route('branch.notifications.open', $notification))
+            ->assertNotFound();
+        $this->assertNull($notification->fresh()->read_at);
+
+        $this->actingAs($otherKetua)
+            ->get(route('branch.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Same branch notification event');
+
+        $this->actingAs($ketua)
+            ->get(route('branch.dashboard'))
+            ->assertOk()
+            ->assertSee('Approval notifications')
+            ->assertSee('1 unread')
+            ->assertSee('Same branch notification event')
+            ->assertSee('“Same branch notification event” is ready for branch review.')
+            ->assertSee('MYT')
+            ->assertSee('Unread')
+            ->assertSee('id="uecNotificationToggle"', false)
+            ->assertSee('aria-label="Notifications, 1 unread"', false)
+            ->assertSee('Open Approval')
+            ->assertSee('Mark as Read')
+            ->assertSee('data-approval-toast', false)
+            ->assertSee('data-approval-toast-dismiss', false);
+
+        $this->get(route('branch.dashboard'))
+            ->assertOk()
+            ->assertDontSee('id="uecApprovalToast"', false);
+        $this->assertNull($notification->fresh()->read_at);
+
+        $this->post(route('branch.notifications.open', $notification))
+            ->assertRedirect(route('branch.events.show', $event));
+        $this->assertNotNull($notification->fresh()->read_at);
+        $this->get(route('branch.dashboard'))->assertOk()->assertSee('0 unread');
+    }
+
+    public function test_duplicate_submission_creates_no_duplicate_notification_and_resubmission_creates_a_new_one(): void
+    {
+        $branch = IprmsaBranchFactory::new()->create();
+        $staff = $this->branchUser('iprmsa_branch_staff', $branch);
+        $ketua = $this->branchUser('iprmsa_ketua_staff', $branch, true);
+        $event = EventFactory::new()->create([
+            'branch_id' => $branch->id,
+            'created_by' => $staff->id,
+        ]);
+
+        $this->actingAs($staff)->post(route('branch.events.submit', $event->id))->assertRedirect();
+        $this->post(route('branch.events.submit', $event->id))->assertStatus(409);
+        $this->assertDatabaseCount('notifications', 1);
+
+        $this->actingAs($ketua)
+            ->post(route('branch.events.revision', $event->id), ['remarks' => 'Please clarify the event schedule.'])
+            ->assertRedirect();
+        $this->actingAs($staff)->post(route('branch.events.submit', $event->id))->assertRedirect();
+
+        $notifications = Notification::query()->where('user_id', $ketua->id)->orderBy('id')->get();
+        $this->assertCount(2, $notifications);
+        $this->assertNotSame($notifications->first()->action_url, $notifications->last()->action_url);
+        $this->assertDatabaseCount('notifications', 2);
+
+        $this->actingAs($ketua)
+            ->post(route('branch.notifications.open', $notifications->first()))
+            ->assertRedirect(route('branch.events.show', $event));
+        $this->from(route('branch.dashboard'))
+            ->post(route('branch.notifications.read', $notifications->last()))
+            ->assertRedirect(route('branch.dashboard'))
+            ->assertSessionHas('status', 'Notification marked as read.');
+        $this->assertNotNull($notifications->first()->fresh()->read_at);
+        $this->assertNotNull($notifications->last()->fresh()->read_at);
+    }
+
+    public function test_submission_preserves_existing_behavior_when_no_active_ketua_can_be_notified(): void
+    {
+        $branch = IprmsaBranchFactory::new()->create();
+        $staff = $this->branchUser('iprmsa_branch_staff', $branch);
+        $event = EventFactory::new()->create([
+            'branch_id' => $branch->id,
+            'created_by' => $staff->id,
+        ]);
+
+        $this->actingAs($staff)
+            ->post(route('branch.events.submit', $event->id))
+            ->assertRedirect();
+
+        $this->assertSame('pending', $event->fresh()->approval_status);
+        $this->assertDatabaseHas('event_approvals', [
+            'event_id' => $event->id,
+            'reviewed_by' => $staff->id,
+            'action' => 'submitted',
+        ]);
+        $this->assertDatabaseCount('notifications', 0);
     }
 
     private function branchUser(string $roleSlug, IprmsaBranch $branch, bool $isLead = false): User

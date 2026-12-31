@@ -40,6 +40,8 @@ class EventManagementController extends Controller
             $event->setAttribute('is_current_submission', $management->hasValidCurrentSubmission($event));
             $event->setAttribute('can_submit', $management->canSubmitEvent($request->user(), $event));
             $event->setAttribute('can_review', $canReviewApprovals && $management->canReviewEvent($request->user(), $event));
+            $event->setAttribute('can_edit', $management->canEditEvent($request->user(), $event));
+            $event->setAttribute('can_delete', $management->canDeleteEvent($request->user(), $event));
             $event->setAttribute('workflow_state', $management->workflowState($event));
         });
 
@@ -52,6 +54,7 @@ class EventManagementController extends Controller
             'filters' => $filters,
             'isGlobalAdmin' => false,
             'canCreateEvent' => $management->canCreateEvent($request->user()),
+            'canDirectPublish' => $management->canDirectPublishEvents($request->user()),
             'canReviewApprovals' => $canReviewApprovals,
             'eventTimezone' => $timezones,
         ]);
@@ -80,6 +83,8 @@ class EventManagementController extends Controller
             $event->setAttribute('is_current_submission', $management->hasValidCurrentSubmission($event));
             $event->setAttribute('can_submit', false);
             $event->setAttribute('can_review', false);
+            $event->setAttribute('can_edit', false);
+            $event->setAttribute('can_delete', false);
             $event->setAttribute('workflow_state', $management->workflowState($event));
         });
 
@@ -92,6 +97,7 @@ class EventManagementController extends Controller
             'filters' => $filters,
             'isGlobalAdmin' => true,
             'canCreateEvent' => false,
+            'canDirectPublish' => false,
             'canReviewApprovals' => false,
             'eventTimezone' => $timezones,
         ]);
@@ -177,6 +183,7 @@ class EventManagementController extends Controller
             'canDeleteEvent' => ! $isGlobalAdmin && $management->canDeleteEvent($request->user(), $event),
             'canSubmitEvent' => ! $isGlobalAdmin && $management->canSubmitEvent($request->user(), $event),
             'canReviewEvent' => ! $isGlobalAdmin && $management->canReviewEvent($request->user(), $event),
+            'canDirectPublish' => ! $isGlobalAdmin && $management->canDirectPublishEvents($request->user()),
             'eventTimezone' => $timezones,
         ]);
     }

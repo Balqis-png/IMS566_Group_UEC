@@ -83,27 +83,27 @@
     <nav class="uec-navbar sticky-top" aria-label="Site header">
         <div class="container-fluid uec-header-content d-flex align-items-center justify-content-between">
             <div class="uec-header-brand d-flex align-items-center">
-                <button
-                    type="button"
-                    id="uecMenuOpen"
-                    class="uec-icon-btn uec-menu-open"
-                    aria-label="Open navigation menu"
-                    aria-expanded="false"
-                    aria-controls="uecDrawer"
-                >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                        <line x1="3" y1="6" x2="21" y2="6"></line>
-                        <line x1="3" y1="12" x2="21" y2="12"></line>
-                        <line x1="3" y1="18" x2="21" y2="18"></line>
-                    </svg>
-                </button>
-
                 <a href="{{ url('/') }}" class="uec-brand-link d-flex align-items-center text-decoration-none" aria-label="UiTM Event Calendar home">
                     <img src="{{ asset('images/uitm.logo.webp') }}" alt="UiTM Logo" class="uec-brand-logo">
                     <span class="uec-logo-badge">UEC</span>
                     <span class="uec-brand-name fw-bold">UiTM Event Calendar</span>
                 </a>
             </div>
+
+            <button
+                type="button"
+                id="uecMenuOpen"
+                class="uec-icon-btn uec-menu-open"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="uecDrawer"
+            >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
 
             <div class="uec-header-actions d-flex align-items-center">
                 <button
@@ -116,6 +116,60 @@
                 >
                     <span aria-hidden="true">🌙</span>
                 </button>
+
+                @if ($headerCanReceiveApprovalNotifications)
+                    <div class="uec-notification-control">
+                        <button
+                            type="button"
+                            id="uecNotificationToggle"
+                            class="uec-icon-btn uec-notification-toggle"
+                            aria-label="Notifications{{ $headerUnreadApprovalCount > 0 ? ', '.$headerUnreadApprovalCount.' unread' : '' }}"
+                            aria-haspopup="true"
+                            aria-expanded="false"
+                            aria-controls="uecNotificationMenu"
+                            title="Approval notifications"
+                        >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+                                <path d="M10 21h4"></path>
+                            </svg>
+                            @if ($headerUnreadApprovalCount > 0)
+                                <span class="uec-notification-count" aria-hidden="true">{{ $headerUnreadApprovalCount > 99 ? '99+' : $headerUnreadApprovalCount }}</span>
+                            @endif
+                        </button>
+
+                        <div id="uecNotificationMenu" class="uec-notification-menu" aria-labelledby="uecNotificationToggle" hidden>
+                            <div class="uec-notification-menu-heading">
+                                <strong>Approval notifications</strong>
+                                <span>{{ $headerUnreadApprovalCount }} unread</span>
+                            </div>
+                            @forelse ($headerApprovalNotifications as $notification)
+                                <article class="uec-notification-item {{ $notification->read_at ? '' : 'is-unread' }}">
+                                    <div class="uec-notification-title-row">
+                                        <strong>{{ $notification->event_title ?? $notification->title }}</strong>
+                                        <span class="uec-notification-status">{{ $notification->read_at ? 'Read' : 'Unread' }}</span>
+                                    </div>
+                                    <p>{{ $notification->message }}</p>
+                                    <time datetime="{{ $notification->created_at?->toIso8601String() }}">{{ $notification->created_at?->timezone('Asia/Kuala_Lumpur')->format('d M Y, g:i A') }} MYT</time>
+                                    <div class="uec-notification-actions">
+                                        <form method="POST" action="{{ route('branch.notifications.open', $notification) }}">
+                                            @csrf
+                                            <button type="submit" class="uec-notification-action is-primary">Open Approval</button>
+                                        </form>
+                                        @unless ($notification->read_at)
+                                            <form method="POST" action="{{ route('branch.notifications.read', $notification) }}">
+                                                @csrf
+                                                <button type="submit" class="uec-notification-action">Mark as Read</button>
+                                            </form>
+                                        @endunless
+                                    </div>
+                                </article>
+                            @empty
+                                <p class="uec-notification-empty">No approval notifications yet.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                @endif
 
                 @guest
                     <a href="{{ route('login') }}" class="btn btn-uec-accent uec-login-link" data-login-modal-trigger>Login</a>
@@ -168,6 +222,16 @@
             </div>
         </div>
     </nav>
+
+    @if ($headerApprovalToast)
+        <div id="uecApprovalToast" class="uec-approval-toast" role="status" aria-live="polite" data-approval-toast>
+            <div>
+                <strong>New event approval request{{ $headerApprovalToastCount === 1 ? '' : 's' }}</strong>
+                <p>{{ $headerApprovalToastCount }} unread request{{ $headerApprovalToastCount === 1 ? '' : 's' }}. {{ $headerApprovalToast->event_title ?? $headerApprovalToast->title }}</p>
+            </div>
+            <button type="button" class="uec-toast-dismiss" data-approval-toast-dismiss aria-label="Dismiss notification">×</button>
+        </div>
+    @endif
 
     <div id="uecDrawerOverlay" class="uec-drawer-overlay" aria-hidden="true"></div>
 

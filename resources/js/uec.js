@@ -194,6 +194,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeButton = document.getElementById('uecMenuClose');
     const accountToggle = document.getElementById('uecAccountToggle');
     const accountMenu = document.getElementById('uecAccountMenu');
+    const notificationControl = document.querySelector('.uec-notification-control');
+    const notificationToggle = document.getElementById('uecNotificationToggle');
+    const notificationMenu = document.getElementById('uecNotificationMenu');
+    const approvalToast = document.querySelector('[data-approval-toast]');
     const loginModalElement = document.getElementById('uecLoginModal');
     const loginModalInstance = loginModalElement && window.bootstrap?.Modal
         ? window.bootstrap.Modal.getOrCreateInstance(loginModalElement, { backdrop: true, keyboard: true, focus: true })
@@ -254,6 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         closeAccountMenu(false);
+        closeNotificationMenu(false);
         drawerReturnFocus = document.activeElement;
         previousBodyOverflow = document.body.style.overflow;
         drawer.inert = false;
@@ -312,6 +317,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        closeNotificationMenu(false);
         accountMenu.hidden = false;
         accountToggle.setAttribute('aria-expanded', 'true');
         accountMenu.querySelector('a[href], button:not([disabled])')?.focus();
@@ -324,6 +330,78 @@ document.addEventListener('DOMContentLoaded', () => {
             closeAccountMenu(true);
         }
     });
+
+    function closeNotificationMenu(restoreFocus = false) {
+        if (!notificationToggle || !notificationMenu || notificationMenu.hidden) {
+            return;
+        }
+
+        notificationMenu.hidden = true;
+        notificationToggle.setAttribute('aria-expanded', 'false');
+
+        if (restoreFocus) {
+            notificationToggle.focus();
+        }
+    }
+
+    function openNotificationMenu() {
+        if (!notificationToggle || !notificationMenu) {
+            return;
+        }
+
+        closeAccountMenu(false);
+        notificationMenu.hidden = false;
+        notificationToggle.setAttribute('aria-expanded', 'true');
+        notificationMenu.querySelector('button:not([disabled])')?.focus();
+    }
+
+    notificationToggle?.addEventListener('click', () => {
+        if (notificationMenu?.hidden) {
+            openNotificationMenu();
+        } else {
+            closeNotificationMenu(true);
+        }
+    });
+
+    let approvalToastTimeout = null;
+
+    function dismissApprovalToast() {
+        if (approvalToastTimeout !== null) {
+            window.clearTimeout(approvalToastTimeout);
+            approvalToastTimeout = null;
+        }
+
+        if (approvalToast instanceof HTMLElement) {
+            approvalToast.hidden = true;
+        }
+    }
+
+    function scheduleApprovalToastDismissal() {
+        if (approvalToast instanceof HTMLElement) {
+            if (approvalToastTimeout !== null) {
+                window.clearTimeout(approvalToastTimeout);
+            }
+
+            approvalToastTimeout = window.setTimeout(dismissApprovalToast, 10000);
+        }
+    }
+
+    if (approvalToast instanceof HTMLElement) {
+        scheduleApprovalToastDismissal();
+        approvalToast.addEventListener('mouseenter', () => window.clearTimeout(approvalToastTimeout));
+        approvalToast.addEventListener('mouseleave', () => {
+            if (!approvalToast.matches(':focus-within')) {
+                scheduleApprovalToastDismissal();
+            }
+        });
+        approvalToast.addEventListener('focusin', () => window.clearTimeout(approvalToastTimeout));
+        approvalToast.addEventListener('focusout', (event) => {
+            if (!approvalToast.contains(event.relatedTarget) && !approvalToast.matches(':hover')) {
+                scheduleApprovalToastDismissal();
+            }
+        });
+        approvalToast.querySelector('[data-approval-toast-dismiss]')?.addEventListener('click', dismissApprovalToast);
+    }
 
     function openLoginModal(trigger) {
         if (!loginModalElement || !loginModalInstance) {
@@ -382,9 +460,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!accountMenu?.hidden && !accountMenu?.contains(event.target) && !accountToggle?.contains(event.target)) {
             closeAccountMenu(false);
         }
+
+        if (!notificationMenu?.hidden && !notificationControl?.contains(event.target)) {
+            closeNotificationMenu(false);
+        }
     });
 
     document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && notificationMenu && !notificationMenu.hidden) {
+            event.preventDefault();
+            closeNotificationMenu(true);
+            return;
+        }
+
         if (event.key === 'Escape' && accountMenu && !accountMenu.hidden) {
             event.preventDefault();
             closeAccountMenu(true);

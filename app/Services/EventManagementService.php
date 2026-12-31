@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\EventVisibility;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventApproval;
 use App\Models\IprmsaBranch;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class EventManagementService
@@ -53,24 +55,21 @@ class EventManagementService
 
     public function canCreateEvent(User $user): bool
     {
-        if (! $user->is_active
-            || ! $user->hasRole('iprmsa_branch_staff')
-            || $user->hasRole(['iprmsa_ketua_staff', 'system_admin'])) {
-            return false;
-        }
+        return $this->canCreateAsBranchStaff($user) || $this->canCreateAsBranchHead($user);
+    }
 
-        return $user->branchMemberships()
-            ->where('is_lead', false)
-            ->whereHas('branch', fn (Builder $query): Builder => $query->where('is_active', true))
-            ->count() === 1;
+    public function canDirectPublishEvents(User $user): bool
+    {
+        return $this->canCreateAsBranchHead($user);
     }
 
     public function organizerBranch(User $user): IprmsaBranch
     {
         abort_unless($this->canCreateEvent($user), 403);
+        $isLead = $this->canDirectPublishEvents($user);
 
         $membership = $user->branchMemberships()
-            ->where('is_lead', false)
+            ->where('is_lead', $isLead)
             ->whereHas('branch', fn (Builder $query): Builder => $query->where('is_active', true))
             ->with('branch.state')
             ->first();
@@ -105,11 +104,19 @@ class EventManagementService
 
     public function isAuthorizedEventEditor(User $user, Event $event): bool
     {
-        return $this->canCreateEvent($user)
-            && (int) $event->created_by === (int) $user->id
+        if ($this->canCreateAsBranchStaff($user)) {
+            return (int) $event->created_by === (int) $user->id
+                && $user->branchMemberships()
+                    ->where('branch_id', $event->branch_id)
+                    ->where('is_lead', false)
+                    ->whereHas('branch', fn (Builder $query): Builder => $query->where('is_active', true))
+                    ->exists();
+        }
+
+        return $this->canCreateAsBranchHead($user)
             && $user->branchMemberships()
                 ->where('branch_id', $event->branch_id)
-                ->where('is_lead', false)
+                ->where('is_lead', true)
                 ->whereHas('branch', fn (Builder $query): Builder => $query->where('is_active', true))
                 ->exists();
     }
@@ -148,7 +155,9 @@ class EventManagementService
 
     public function canSubmitEvent(User $user, Event $event): bool
     {
-        if (! $this->isAuthorizedEventEditor($user, $event) || $event->status !== 'draft') {
+        if (! $this->canCreateAsBranchStaff($user)
+            || ! $this->isAuthorizedEventEditor($user, $event)
+            || $event->status !== 'draft') {
             return false;
         }
 
@@ -297,6 +306,31 @@ class EventManagementService
             && $event->start_datetime?->isAfter($this->timezones->nowUtc()) === true;
     }
 
+    private function canCreateAsBranchStaff(User $user): bool
+    {
+        return $this->hasExclusiveBranchRoleAndMembership($user, 'iprmsa_branch_staff', false);
+    }
+
+    private function canCreateAsBranchHead(User $user): bool
+    {
+        return $this->hasExclusiveBranchRoleAndMembership($user, 'iprmsa_ketua_staff', true);
+    }
+
+    private function hasExclusiveBranchRoleAndMembership(User $user, string $role, bool $isLead): bool
+    {
+        if (! $user->is_active
+            || ! $user->hasRole($role)
+            || $user->hasRole(['system_admin', $role === 'iprmsa_branch_staff' ? 'iprmsa_ketua_staff' : 'iprmsa_branch_staff'])) {
+            return false;
+        }
+
+        $activeMemberships = $user->branchMemberships()
+            ->whereHas('branch', fn (Builder $query): Builder => $query->where('is_active', true));
+
+        return (clone $activeMemberships)->count() === 1
+            && $activeMemberships->where('is_lead', $isLead)->exists();
+    }
+
     private function hasMaterialEditMarker(Event $event, string $workflowStatus): bool
     {
         $latestAudit = AuditLog::query()
@@ -400,7 +434,7 @@ class EventManagementService
             'category_id' => ['nullable', 'integer', 'exists:event_categories,id'],
             'status' => ['nullable', 'in:draft,published,ongoing,completed,cancelled'],
             'approval_status' => ['nullable', 'in:pending,approved,rejected,revision_requested'],
-            'visibility' => ['nullable', 'in:public,uitm_only,branch_only'],
+            'visibility' => ['nullable', Rule::in(array_column(EventVisibility::cases(), 'value'))],
             'workflow_status' => ['nullable', 'in:unsubmitted,awaiting_review,approved,rejected,revision_requested'],
             'branch_id' => $allowBranchFilter ? ['nullable', 'integer', 'exists:iprmsa_branches,id'] : ['prohibited'],
             'date_from' => ['nullable', 'date'],

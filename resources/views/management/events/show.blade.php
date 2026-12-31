@@ -134,7 +134,7 @@
             <dt class="col-sm-4">Capacity</dt>
             <dd class="col-sm-8">{{ $event->capacity ?? 'Not set' }}</dd>
             <dt class="col-sm-4">Visibility</dt>
-            <dd class="col-sm-8">{{ str($event->visibility)->replace('_', ' ')->title() }}</dd>
+            <dd class="col-sm-8">{{ $event->visibility_label }}</dd>
         </dl>
     </section>
 

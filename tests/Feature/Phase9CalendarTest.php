@@ -41,19 +41,20 @@ class Phase9CalendarTest extends TestCase
         $this->actingAs($student)->get(route('calendar.index'))
             ->assertOk()
             ->assertSee('Connect Google Calendar')
-            ->assertViewHas('allowedVisibilities', ['public', 'uitm_only']);
+            ->assertViewHas('allowedVisibilities', ['public', 'uitm_only', 'public_uitm']);
 
         $admin = $this->userWithRole('system_admin', ['email' => 'admin@example.test']);
         $this->actingAs($admin)->get(route('calendar.index'))
             ->assertOk()
             ->assertDontSee('Connect Google Calendar')
-            ->assertViewHas('allowedVisibilities', ['public']);
+            ->assertViewHas('allowedVisibilities', ['public', 'public_uitm']);
         $this->assertNotNull($public->id);
     }
 
     public function test_calendar_feed_returns_only_discoverable_events_for_guest_and_uitm_participant(): void
     {
         $public = $this->publishedEvent('Calendar public marker');
+        $publicAndUiTm = $this->publishedEvent('Calendar public and UiTM marker', ['visibility' => 'public_uitm']);
         $uitm = $this->publishedEvent('Calendar UiTM marker', ['visibility' => 'uitm_only']);
         $branch = $this->publishedEvent('Calendar branch marker', ['visibility' => 'branch_only']);
         $pending = $this->publishedEvent('Calendar pending marker', ['approval_status' => 'pending']);
@@ -66,6 +67,8 @@ class Phase9CalendarTest extends TestCase
             ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
         $guestTitles = collect($guestResponse->json())->pluck('title')->all();
         $this->assertContains($public->title, $guestTitles);
+        $this->assertContains($publicAndUiTm->title, $guestTitles);
+        $this->assertSame('Public & UiTM', collect($guestResponse->json())->firstWhere('title', $publicAndUiTm->title)['extendedProps']['visibility']);
         $this->assertNotContains($uitm->title, $guestTitles);
         $this->assertNotContains($branch->title, $guestTitles);
         $this->assertNotContains($pending->title, $guestTitles);
@@ -75,6 +78,7 @@ class Phase9CalendarTest extends TestCase
         $participantTitles = collect($this->actingAs($student)
             ->getJson(route('calendar.events', compact('start', 'end')))->assertOk()->json())->pluck('title')->all();
         $this->assertContains($public->title, $participantTitles);
+        $this->assertContains($publicAndUiTm->title, $participantTitles);
         $this->assertContains($uitm->title, $participantTitles);
         $this->assertNotContains($branch->title, $participantTitles);
     }

@@ -28,11 +28,14 @@ class EventCreationService
         ?string $ipAddress,
         ?string $userAgent
     ): ?Event {
-        $branch = app(EventManagementService::class)->organizerBranch($user);
+        $management = app(EventManagementService::class);
+        $branch = $management->organizerBranch($user);
+        $isDirectPublish = $management->canDirectPublishEvents($user);
         $storedPath = null;
 
         try {
-            return DB::transaction(function () use ($user, $branch, $attributes, $poster, $posterCaption, $ipAddress, $userAgent, &$storedPath): Event {
+            return DB::transaction(function () use ($user, $branch, $attributes, $poster, $posterCaption, $ipAddress, $userAgent, $isDirectPublish, &$storedPath): Event {
+                $publishedAt = $isDirectPublish ? now() : null;
                 $event = Event::query()->create([
                     'branch_id' => $branch->id,
                     'campus_id' => $attributes['campus_id'] ?? null,
@@ -49,10 +52,10 @@ class EventCreationService
                         : null,
                     'capacity' => filled($attributes['capacity'] ?? null) ? (int) $attributes['capacity'] : null,
                     'visibility' => $attributes['visibility'],
-                    'status' => 'draft',
-                    'approval_status' => 'pending',
-                    'approved_by' => null,
-                    'approved_at' => null,
+                    'status' => $isDirectPublish ? 'published' : 'draft',
+                    'approval_status' => $isDirectPublish ? 'approved' : 'pending',
+                    'approved_by' => $isDirectPublish ? $user->id : null,
+                    'approved_at' => $publishedAt,
                 ]);
 
                 if ($poster !== null) {
@@ -78,17 +81,26 @@ class EventCreationService
                     ]);
                 }
 
+                if ($isDirectPublish) {
+                    $event->approvals()->create([
+                        'reviewed_by' => $user->id,
+                        'action' => 'approved',
+                        'remarks' => 'Published directly by the authorized branch head at creation.',
+                    ]);
+                }
+
                 AuditLog::query()->create([
                     'user_id' => $user->id,
-                    'action' => 'event.draft_created',
+                    'action' => $isDirectPublish ? 'event.direct_published' : 'event.draft_created',
                     'auditable_type' => Event::class,
                     'auditable_id' => $event->id,
                     'old_values' => null,
                     'new_values' => [
-                        'status' => 'draft',
-                        'approval_status' => 'pending',
+                        'status' => $event->status,
+                        'approval_status' => $event->approval_status,
                         'visibility' => $event->visibility,
                         'has_poster' => $poster !== null,
+                        'direct_publish' => $isDirectPublish,
                     ],
                     'ip_address' => $ipAddress,
                     'user_agent' => $userAgent === null ? null : mb_substr($userAgent, 0, 255),

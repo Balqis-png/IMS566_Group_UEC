@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\EventVisibility;
 use App\Models\Event;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,9 +43,7 @@ class EventDiscoveryService
      */
     public function allowedVisibilityValues(?User $viewer = null): array
     {
-        return $this->canDiscoverUitmOnly($viewer)
-            ? ['public', 'uitm_only']
-            : ['public'];
+        return EventVisibility::discoveryValues($this->canDiscoverUitmOnly($viewer));
     }
 
     private function canDiscoverUitmOnly(?User $viewer): bool

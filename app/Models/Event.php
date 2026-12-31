@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\EventVisibility;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -120,5 +121,10 @@ class Event extends Model
     public function getStateColorAttribute(): string
     {
         return $this->branch?->state?->hex_color ?? '#202124';
+    }
+
+    public function getVisibilityLabelAttribute(): string
+    {
+        return EventVisibility::tryFrom($this->visibility)?->label() ?? 'Public';
     }
 }

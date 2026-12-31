@@ -46,7 +46,7 @@
                     <a href="{{ route('events.show', $registration->event) }}" class="btn btn-uec-registration-secondary btn-sm">View Event</a>
                     @if ($registration->ticket)
                         <a href="{{ route('tickets.participant.show', $registration) }}" class="btn btn-uec-registration-secondary btn-sm">View Ticket</a>
-                    @elseif ($registration->status === 'confirmed' && $registration->event->approval_status === 'approved' && in_array($registration->event->status, ['published', 'ongoing'], true) && in_array($registration->event->visibility, ['public', 'uitm_only'], true))
+                    @elseif ($registration->status === 'confirmed' && $registration->event->approval_status === 'approved' && in_array($registration->event->status, ['published', 'ongoing'], true) && in_array($registration->event->visibility, \App\EventVisibility::participantEligibleValues(), true))
                         <form method="POST" action="{{ route('tickets.participant.issue', $registration) }}">
                             @csrf
                             <button type="submit" class="btn btn-uec-registration-primary btn-sm">Get Ticket</button>

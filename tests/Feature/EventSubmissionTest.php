@@ -62,21 +62,14 @@ class EventSubmissionTest extends TestCase
         }
     }
 
-    public function test_ketua_and_system_admin_cannot_create_events_or_see_create_action(): void
+    public function test_system_admin_cannot_create_events_or_see_create_action(): void
     {
-        foreach ([['iprmsa_ketua_staff', true], ['system_admin', false]] as [$roleSlug, $isLead]) {
-            $branch = IprmsaBranchFactory::new()->create();
-            $user = $this->branchUser($roleSlug, $branch, $isLead);
+        $branch = IprmsaBranchFactory::new()->create();
+        $admin = $this->branchUser('system_admin', $branch);
 
-            $this->actingAs($user)->get(route('branch.events.create'))->assertForbidden();
-            $this->post(route('branch.events.store'), $this->validPayload())->assertForbidden();
-
-            if ($roleSlug === 'iprmsa_ketua_staff') {
-                $this->get(route('branch.events.index'))
-                    ->assertOk()
-                    ->assertDontSee(route('branch.events.create'));
-            }
-        }
+        $this->actingAs($admin)->get(route('branch.events.create'))->assertForbidden();
+        $this->post(route('branch.events.store'), $this->validPayload())->assertForbidden();
+        $this->get(route('branch.events.index'))->assertForbidden();
     }
 
     public function test_inactive_unassigned_inactive_branch_and_lead_memberships_are_denied(): void
@@ -159,6 +152,147 @@ class EventSubmissionTest extends TestCase
         ]);
         $this->assertFalse(app(EventDiscoveryService::class)->queryFor()->whereKey($event->id)->exists());
         $this->assertSame(0, app(EventManagementService::class)->applyCurrentSubmission(Event::query())->count());
+    }
+
+    public function test_ketua_can_create_and_directly_publish_a_branch_event_with_approval_and_audit_history(): void
+    {
+        $branch = IprmsaBranchFactory::new()->create();
+        $ketua = $this->branchUser('iprmsa_ketua_staff', $branch, true);
+
+        $this->actingAs($ketua)
+            ->get(route('branch.events.create'))
+            ->assertOk()
+            ->assertSee('Create & Publish Event')
+            ->assertSee('It will be published under your branch-head authority.');
+
+        $this->post(route('branch.events.store'), $this->validPayload([
+            'title' => 'Ketua Directly Published Event',
+        ]))->assertRedirect(route('branch.events.index'))
+            ->assertSessionHas('status', 'Event created and published by your branch head.');
+
+        $event = Event::query()->where('title', 'Ketua Directly Published Event')->firstOrFail();
+        $this->assertSame($branch->id, $event->branch_id);
+        $this->assertSame($ketua->id, $event->created_by);
+        $this->assertSame('published', $event->status);
+        $this->assertSame('approved', $event->approval_status);
+        $this->assertSame($ketua->id, $event->approved_by);
+        $this->assertNotNull($event->approved_at);
+        $this->assertDatabaseCount('notifications', 0);
+        $this->assertDatabaseHas('event_approvals', [
+            'event_id' => $event->id,
+            'reviewed_by' => $ketua->id,
+            'action' => 'approved',
+            'remarks' => 'Published directly by the authorized branch head at creation.',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $ketua->id,
+            'action' => 'event.direct_published',
+            'auditable_type' => Event::class,
+            'auditable_id' => $event->id,
+        ]);
+        $this->assertTrue(app(EventDiscoveryService::class)->queryFor()->whereKey($event->id)->exists());
+        $this->post(route('branch.events.submit', $event))->assertForbidden();
+        $this->assertDatabaseCount('event_approvals', 1);
+
+        $this->get(route('branch.events.index'))
+            ->assertOk()
+            ->assertSee('Create & Publish Event')
+            ->assertSee(route('branch.events.edit', $event));
+        $this->get(route('branch.events.show', $event))
+            ->assertOk()
+            ->assertSee(route('branch.events.edit', $event))
+            ->assertDontSee(route('branch.events.submit', $event));
+    }
+
+    public function test_ketua_can_edit_and_directly_republish_an_editable_event_in_their_branch(): void
+    {
+        $branch = IprmsaBranchFactory::new()->create();
+        $ketua = $this->branchUser('iprmsa_ketua_staff', $branch, true);
+        $event = EventFactory::new()->publishedApproved($ketua)->create([
+            'branch_id' => $branch->id,
+            'created_by' => $ketua->id,
+        ]);
+
+        $this->actingAs($ketua)
+            ->get(route('branch.events.edit', $event))
+            ->assertOk()
+            ->assertSee('Permitted updates to this approved event remain published under your branch-head authority.');
+
+        $this->put(route('branch.events.update', $event), $this->validPayload([
+            'title' => 'Ketua Updated Published Event',
+            'poster_action' => 'keep',
+        ]))->assertRedirect(route('branch.events.show', $event))
+            ->assertSessionHas('status', 'Event changes saved. It remains approved and published by your branch head.');
+
+        $event->refresh();
+        $this->assertSame('Ketua Updated Published Event', $event->title);
+        $this->assertSame('published', $event->status);
+        $this->assertSame('approved', $event->approval_status);
+        $this->assertSame($ketua->id, $event->approved_by);
+        $this->assertDatabaseHas('event_approvals', [
+            'event_id' => $event->id,
+            'reviewed_by' => $ketua->id,
+            'action' => 'approved',
+            'remarks' => 'Republished directly by the authorized branch head after an event update.',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $ketua->id,
+            'action' => 'event.material_updated',
+            'auditable_type' => Event::class,
+            'auditable_id' => $event->id,
+        ]);
+    }
+
+    public function test_ketua_cannot_manage_events_outside_their_assigned_branch(): void
+    {
+        $ownBranch = IprmsaBranchFactory::new()->create();
+        $otherBranch = IprmsaBranchFactory::new()->create();
+        $ketua = $this->branchUser('iprmsa_ketua_staff', $ownBranch, true);
+        $otherEvent = EventFactory::new()->create(['branch_id' => $otherBranch->id]);
+
+        $this->actingAs($ketua)
+            ->get(route('branch.events.show', $otherEvent))
+            ->assertNotFound();
+        $this->get(route('branch.events.edit', $otherEvent))->assertNotFound();
+        $this->put(route('branch.events.update', $otherEvent), $this->validPayload([
+            'title' => 'Unauthorized cross-branch update',
+            'poster_action' => 'keep',
+        ]))->assertNotFound();
+
+        $this->assertDatabaseHas('events', [
+            'id' => $otherEvent->id,
+            'branch_id' => $otherBranch->id,
+            'status' => 'draft',
+        ]);
+        $this->assertDatabaseMissing('audit_logs', [
+            'user_id' => $ketua->id,
+            'action' => 'event.material_updated',
+            'auditable_type' => Event::class,
+            'auditable_id' => $otherEvent->id,
+        ]);
+    }
+
+    public function test_public_and_uitm_visibility_is_labelled_and_accepted_for_branch_staff(): void
+    {
+        $branch = IprmsaBranchFactory::new()->create();
+        $staff = $this->branchUser('iprmsa_branch_staff', $branch);
+
+        $this->actingAs($staff)
+            ->get(route('branch.events.create'))
+            ->assertOk()
+            ->assertSee('Public & UiTM')
+            ->assertSee('this label makes UiTM access explicit.');
+
+        $this->post(route('branch.events.store'), $this->validPayload([
+            'title' => 'Public and UiTM visibility draft',
+            'visibility' => 'public_uitm',
+        ]))->assertRedirect(route('branch.events.index'));
+
+        $this->assertDatabaseHas('events', [
+            'title' => 'Public and UiTM visibility draft',
+            'visibility' => 'public_uitm',
+            'status' => 'draft',
+        ]);
     }
 
     public function test_malaysia_local_event_times_are_saved_as_utc(): void

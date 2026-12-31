@@ -1,4 +1,4 @@
-const CACHE_PREFIX = 'uec-static-';
+const CACHE_PREFIX = 'uec-v2-static-';
 const CACHE_NAME = `${CACHE_PREFIX}v1`;
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_PATHS = [

@@ -85,7 +85,7 @@
                     <option value="">All available events</option>
                     @foreach ($allowedVisibilities as $visibility)
                         <option value="{{ $visibility }}" @selected($filters['visibility'] === $visibility)>
-                            {{ $visibility === 'uitm_only' ? 'UiTM Only' : 'Public' }}
+                            {{ \App\EventVisibility::tryFrom($visibility)?->label() ?? 'Public' }}
                         </option>
                     @endforeach
                 </select>
