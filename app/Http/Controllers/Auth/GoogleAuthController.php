@@ -32,6 +32,15 @@ class GoogleAuthController extends Controller
         try {
             $googleUser = Socialite::driver('google')->user();
             $email = strtolower((string) $googleUser->getEmail());
+            $rawUser = $googleUser->getRaw();
+
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)
+                || ! filter_var($rawUser['verified_email'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                return redirect('/login')->withErrors([
+                    'email' => 'Google must verify your email address before sign-in.',
+                ]);
+            }
+
             $domain = Str::after($email, '@');
 
             if (! in_array($domain, self::ALLOWED_DOMAINS, true)) {
@@ -48,6 +57,7 @@ class GoogleAuthController extends Controller
                     'name' => $googleUser->getName() ?: 'UiTM User',
                     'password' => bcrypt(Str::random(32)),
                     'user_type' => $defaultUserType,
+                    'email_verified_at' => now(),
                     'avatar_path' => $googleUser->getAvatar(),
                     'is_active' => true,
                 ]
@@ -59,7 +69,11 @@ class GoogleAuthController extends Controller
                 ]);
             }
 
-            $user->update(['avatar_path' => $googleUser->getAvatar()]);
+            if ($googleUser->getAvatar() !== null) {
+                $user->avatar_path = $googleUser->getAvatar();
+            }
+            $user->email_verified_at ??= now();
+            $user->save();
 
             // Sync IPRMSA branch assignment from approved branch_email_addresses
             app(BranchAccessService::class)->syncBranchFromEmail($user);

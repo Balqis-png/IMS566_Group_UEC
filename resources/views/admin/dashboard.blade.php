@@ -1,12 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - {{ config('app.name', 'UEC') }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+@extends('layouts.public')
+
+@section('title', 'System Admin Dashboard – UEC')
+
+@section('content')
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
@@ -14,6 +10,8 @@
             <small class="text-muted">Role type: <strong>{{ $roleType }}</strong></small>
         </div>
         <div class="d-flex gap-2">
+            <a href="{{ route('admin.events.index') }}" class="btn btn-dark btn-sm">Event Management</a>
+            <a href="{{ route('admin.reports.index') }}" class="btn btn-outline-secondary btn-sm">Reports &amp; Analytics</a>
             @if (Route::has('admin.users.index'))
                 <a href="{{ route('admin.users.index') }}" class="btn btn-primary btn-sm">Manage Users</a>
             @endif
@@ -76,7 +74,7 @@
                     <a href="{{ Route::has('admin.branches.index') ? route('admin.branches.index') : '#' }}" class="btn btn-light text-start">
                         Branch management shortcuts
                     </a>
-                    <a href="{{ Route::has('admin.events.index') ? route('admin.events.index') : '#' }}" class="btn btn-light text-start">
+                    <a href="{{ route('admin.events.index') }}" class="btn btn-light text-start">
                         Monitor all events
                     </a>
                 </div>
@@ -126,5 +124,4 @@
         </form>
     </div>
 </div>
-</body>
-</html>
+@endsection

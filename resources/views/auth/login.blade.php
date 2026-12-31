@@ -1,49 +1,48 @@
 @extends('layouts.public')
 
-@section('title', 'Login - UEC')
+@section('title', 'Sign In – UEC')
 
 @section('content')
-<div class="container py-5" style="max-width: 480px;">
-    <div class="card shadow-sm">
-        <div class="card-body p-4 text-center">
-            <h1 class="h4 mb-3">Sign in to UEC</h1>
+<div class="container py-4 py-md-5">
+    <div class="uec-login-page">
+        <div class="uec-login-page-heading">
+            <span class="uec-logo-badge">UEC</span>
+            <h1>Sign in to UiTM Event Calendar</h1>
+            <p>Use Google for UiTM accounts or assigned credentials for IPRMSA and system administration.</p>
+        </div>
 
-            @if (session('error'))
-                <div class="alert alert-danger text-start">
-                    {{ session('error') }}
+        @if ($errors->any())
+            <div class="uec-auth-alert" role="alert" tabindex="-1">
+                <strong>Sign-in could not be completed.</strong>
+                <ul>
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="uec-auth-alert" role="alert">{{ session('error') }}</div>
+        @endif
+
+        <div class="uec-login-options">
+            <section class="uec-login-option-card" aria-labelledby="uitm-login-heading">
+                <h2 id="uitm-login-heading">UiTM Student / Staff</h2>
+                <p>Sign in securely with your verified UiTM Google account.</p>
+                <div class="uec-auth-note">
+                    <strong>Institutional email required</strong>
+                    <p>Use <code>@student.uitm.edu.my</code> or <code>@staff.uitm.edu.my</code>.</p>
                 </div>
-            @endif
+                @include('auth.partials.google-sign-in')
+            </section>
 
-            <a href="{{ route('google.redirect') }}" class="btn btn-primary w-100">
-                Continue with UiTM Google
-            </a>
+            <section class="uec-login-option-card" aria-labelledby="management-login-heading">
+                <h2 id="management-login-heading">IPRMSA / System Admin</h2>
+                <p>Use the credentials assigned to your management account.</p>
+                @include('auth.partials.management-login-form', ['idPrefix' => 'page'])
+            </section>
         </div>
     </div>
 </div>
-
-<hr class="my-4">
-<h6 class="text-center text-muted mb-3">Admin &amp; IPRMSA Branch Login</h6>
-
-@if ($errors->any())
-    <div class="alert alert-danger py-2 small">
-        {{ $errors->first() }}
-    </div>
-@endif
-
-<form method="POST" action="{{ route('login.attempt') }}">
-    @csrf
-    <div class="mb-3">
-        <label for="email" class="form-label">Email</label>
-        <input type="email" name="email" id="email" class="form-control"
-               value="{{ old('email') }}" required autocomplete="email">
-    </div>
-
-    <div class="mb-3">
-        <label for="password" class="form-label">Password</label>
-        <input type="password" name="password" id="password" class="form-control"
-               required autocomplete="current-password">
-    </div>
-
-    <button type="submit" class="btn btn-dark w-100">Sign In</button>
-</form>
 @endsection

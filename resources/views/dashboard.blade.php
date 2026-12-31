@@ -11,8 +11,11 @@
             <p class="text-muted mb-3">Role / Type: {{ $user->user_type ?? '-' }}</p>
 
             <div class="d-flex gap-2">
-                @if (in_array($user->user_type ?? '', ['admin', 'staff']))
+                @if ($user->hasRole('system_admin'))
                     <a href="{{ route('admin.dashboard') }}" class="btn btn-dark btn-sm">Admin Dashboard</a>
+                @endif
+                @if ($user->hasRole(['iprmsa_ketua_staff', 'iprmsa_branch_staff']))
+                    <a href="{{ route('branch.dashboard') }}" class="btn btn-outline-dark btn-sm">Branch Dashboard</a>
                 @endif
 
                 <form method="POST" action="{{ route('logout') }}">

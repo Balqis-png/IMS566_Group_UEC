@@ -1,23 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UEC Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+@extends('layouts.public')
+
+@section('title', 'Student and Staff Dashboard – UEC')
+
+@section('content')
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
             <h1 class="h4 mb-1">UEC Dashboard</h1>
             <div class="text-muted small">{{ $user->name }} ({{ $user->email }}) · <span class="badge text-bg-secondary">{{ strtoupper($user->user_type ?? 'member') }}</span></div>
         </div>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button class="btn btn-outline-secondary btn-sm">Sign out</button>
-        </form>
     </div>
 
     {{-- Summary KPIs --}}
@@ -89,7 +80,7 @@
                         @forelse($registeredEvents as $ev)
                             <tr>
                                 <td>{{ $ev->title }}</td>
-                                <td>{{ \Illuminate\Support\Carbon::parse($ev->start_at)->format('d M Y, h:i A') }}</td>
+                                <td>{{ $eventTimezone->formatForUser($ev->start_at, 'd M Y, h:i A') }}</td>
                                 <td>{{ $ev->location ?? '-' }}</td>
                                 <td><span class="badge text-bg-primary">{{ $ev->registration_status ?? 'registered' }}</span></td>
                             </tr>
@@ -107,15 +98,18 @@
             <div class="row g-3">
                 @forelse($upcomingEvents as $ev)
                     <div class="col-md-6">
-                        <div class="card p-3 h-100 d-flex justify-content-between">
+                        <div class="card p-3 h-100 d-flex flex-column justify-content-between">
                             <div>
                                 <h3 class="h6 mb-1">{{ $ev->title }}</h3>
-                                <div class="text-muted small mb-2">{{ \Illuminate\Support\Carbon::parse($ev->start_at)->format('d M Y, h:i A') }} · {{ $ev->location ?? 'UiTM' }}</div>
+                                <div class="text-muted small mb-2">{{ $eventTimezone->formatForUser($ev->start_at, 'd M Y, h:i A') }} · {{ $ev->location ?? 'UiTM' }}</div>
                             </div>
-                            <form method="POST" action="{{ route('events.save', $ev->id) }}">
-                                @csrf
-                                <button class="btn btn-outline-primary btn-sm">Save / Unsave</button>
-                            </form>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <a class="btn btn-uec-accent btn-sm" href="{{ route('events.show', $ev->id) }}">View Event</a>
+                                <form method="POST" action="{{ route('events.save', $ev->id) }}">
+                                    @csrf
+                                    <button class="btn btn-outline-primary btn-sm" type="submit">Save / Unsave</button>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 @empty
@@ -128,15 +122,13 @@
         <div class="tab-pane fade" id="tab-tickets">
             <div class="row g-3">
                 @forelse($qrTickets as $ticket)
-                    @php $code = $ticket->ticket_code ?: ('UEC-' . $ticket->id . '-' . $user->id); @endphp
                     <div class="col-md-4">
                         <div class="card p-3 text-center">
                             <h3 class="h6 mb-1">{{ $ticket->title }}</h3>
-                            <div class="text-muted small mb-2">{{ \Illuminate\Support\Carbon::parse($ticket->start_at)->format('d M Y') }}</div>
-                            <img class="mx-auto my-2" width="160" height="160"
-                                 src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ urlencode($code) }}"
-                                 alt="QR Ticket {{ $code }}">
-                            <div class="small font-monospace">{{ $code }}</div>
+                            <div class="text-muted small mb-2">{{ $eventTimezone->formatForUser($ticket->start_at, 'd M Y') }}</div>
+                            <span class="badge {{ $ticket->ticket_status === 'valid' ? 'text-bg-success' : ($ticket->ticket_status === 'used' ? 'text-bg-primary' : 'text-bg-secondary') }} align-self-center mb-2">{{ str($ticket->ticket_status)->title() }}</span>
+                            <div class="small font-monospace">{{ $ticket->ticket_code }}</div>
+                            <a class="btn btn-uec-accent btn-sm mt-3 align-self-center" href="{{ route('tickets.participant.show', $ticket->registration_id) }}">View Ticket</a>
                         </div>
                     </div>
                 @empty
@@ -155,7 +147,7 @@
                         @forelse($attendanceHistory as $log)
                             <tr>
                                 <td>{{ $log->title }}</td>
-                                <td>{{ \Illuminate\Support\Carbon::parse($log->checked_in_at ?? $log->start_at)->format('d M Y, h:i A') }}</td>
+                                <td>{{ $eventTimezone->formatForUser($log->checked_in_at ?? $log->start_at, 'd M Y, h:i A') }}</td>
                                 <td><span class="badge text-bg-success">{{ $log->status ?? 'attended' }}</span></td>
                             </tr>
                         @empty
@@ -177,7 +169,7 @@
                         @forelse($savedEvents as $ev)
                             <tr>
                                 <td>{{ $ev->title }}</td>
-                                <td>{{ \Illuminate\Support\Carbon::parse($ev->start_at)->format('d M Y, h:i A') }}</td>
+                                <td>{{ $eventTimezone->formatForUser($ev->start_at, 'd M Y, h:i A') }}</td>
                                 <td>{{ $ev->location ?? '-' }}</td>
                                 <td class="text-end">
                                     <form method="POST" action="{{ route('events.save', $ev->id) }}" class="d-inline">
@@ -198,15 +190,16 @@
         {{-- 6. Calendar --}}
         <div class="tab-pane fade" id="tab-calendar">
             <div class="card p-3">
-                <div id="uecCalendar"></div>
+                <h2 class="h5">Explore the UEC calendar</h2>
+                <p class="text-muted">Browse eligible events by date, state and category.</p>
+                <a class="btn btn-uec-accent align-self-start" href="{{ route('calendar.index') }}">Open Calendar</a>
             </div>
         </div>
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+@push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script>
     const barCtx = document.getElementById('activityBarChart');
     if (barCtx) {
@@ -238,20 +231,6 @@
         });
     }
 
-    let calendarRendered = false;
-    const calTabBtn = document.getElementById('calendar-tab-btn');
-    if (calTabBtn) {
-        calTabBtn.addEventListener('shown.bs.tab', () => {
-            if (calendarRendered) return;
-            calendarRendered = true;
-            const calendar = new FullCalendar.Calendar(document.getElementById('uecCalendar'), {
-                initialView: 'dayGridMonth',
-                height: 520,
-                events: @json($calendarEvents)
-            });
-            calendar.render();
-        });
-    }
 </script>
-</body>
-</html>
+@endpush
+@endsection

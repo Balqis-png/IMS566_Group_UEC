@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#C4F044">
+    <title>Offline — UiTM Event Calendar</title>
+    <style>
+        :root { color-scheme: light; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #F4F4F5; color: #18181B; }
+        * { box-sizing: border-box; }
+        body { min-width: 320px; min-height: 100vh; min-height: 100dvh; margin: 0; display: grid; place-items: center; padding: 1.25rem; }
+        main { width: min(100%, 30rem); padding: clamp(1.5rem, 6vw, 2.5rem); border: 1px solid #E4E4E7; border-radius: 1.25rem; background: #FFFFFF; text-align: center; }
+        .badge { display: inline-grid; place-items: center; min-width: 3.5rem; min-height: 3.5rem; padding: 0.5rem; border-radius: 1rem; background: #C4F044; color: #18181B; font-size: 1.25rem; font-weight: 800; }
+        h1 { margin: 1.25rem 0 0.5rem; font-size: clamp(1.5rem, 5vw, 2rem); }
+        p { margin: 0 0 1.5rem; color: #52525B; line-height: 1.6; }
+        a { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; padding: 0.7rem 1rem; border-radius: 0.75rem; background: #18181B; color: #FFFFFF; font-weight: 700; text-decoration: none; }
+        a:focus-visible { outline: 3px solid #18181B; outline-offset: 3px; box-shadow: 0 0 0 6px #C4F044; }
+        @media (prefers-color-scheme: dark) {
+            :root { color-scheme: dark; background: #111114; color: #FAFAFA; }
+            main { border-color: #323238; background: #1C1C20; }
+            p { color: #A1A1AA; }
+            a { background: #C4F044; color: #18181B; }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <span class="badge" aria-label="UEC">UEC</span>
+        <h1>You’re offline</h1>
+        <p>Connect to the internet to use UiTM Event Calendar. Your account and event information are not available offline.</p>
+        <a href="/">Try connecting again</a>
+    </main>
+</body>
+</html>
